@@ -1,6 +1,7 @@
 import { cookies } from 'next/headers';
 import { one, q } from './db';
 import { hashToken, newToken } from './tokens';
+import { appUrl } from './config';
 
 const COOKIE = 'cw_session';
 const SESSION_DAYS = 60;
@@ -52,7 +53,7 @@ export async function startSession(userId: string) {
   await q(`INSERT INTO sessions (token_hash, user_id, expires_at) VALUES ($1,$2, now() + interval '${SESSION_DAYS} days')`,
     [hashToken(raw), userId]);
   (await cookies()).set(COOKIE, raw, {
-    httpOnly: true, sameSite: 'lax', secure: process.env.NODE_ENV === 'production', path: '/', maxAge: SESSION_DAYS * 86400,
+    httpOnly: true, sameSite: 'lax', secure: appUrl().startsWith('https://'), path: '/', maxAge: SESSION_DAYS * 86400,
   });
 }
 

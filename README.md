@@ -59,7 +59,34 @@ npm test                        # alert-rule unit tests
 
 If `RESEND_API_KEY` isn't set, emails are logged in `/admin/alerts` instead of sent. In dev, the check-email page also shows the confirmation link so you can click through.
 
-## Deploy to Vercel
+## Deploy to AWS EC2 (recommended)
+
+Everything runs on one instance with Docker Compose. You get the app, Postgres 16 with a persistent volume, Caddy for automatic HTTPS, and a cron container that re-checks every watch daily at 15:00 UTC.
+
+1. **Launch an instance.** Amazon Linux 2023 or Ubuntu 24.04, size t3.small or larger, with 20 GB of disk. A t3.micro works too, because the setup script adds swap, but the first build is slow.
+2. **Security group.** Allow inbound 22 (SSH) from your IP only, plus 80 and 443 from anywhere.
+3. **Optional, needed for HTTPS:** attach an Elastic IP, then create a DNS A record such as `cartwise.yourdomain.com` that points to it.
+4. **On the instance:**
+   ```bash
+   sudo dnf install -y git        # Ubuntu: sudo apt-get install -y git
+   git clone https://github.com/<you>/cartwise.git && cd cartwise
+   DOMAIN=cartwise.yourdomain.com ./scripts/ec2-setup.sh   # or just ./scripts/ec2-setup.sh for http://<public-ip>
+   ```
+   The script installs Docker, generates `.env` with random secrets, prints your admin password, and starts the stack. The database migration runs automatically each time the app starts.
+5. **Turn on real email.** Add `RESEND_API_KEY` and `EMAIL_FROM` to `.env`, then run `sudo docker compose up -d`. Until then, emails are logged in `/admin/alerts`. That's fine for a demo but not for user tests.
+
+Day-to-day commands:
+
+```bash
+git pull && sudo docker compose up -d --build                  # deploy an update
+sudo docker compose logs -f app                                # app logs
+sudo docker compose exec app node scripts/seed.mjs             # optional example products
+sudo docker compose exec db pg_dump -U cartwise cartwise > backup.sql   # backup
+```
+
+Use HTTPS (set `DOMAIN`) for real users. Without a domain the site runs over plain HTTP on the IP, and sign-in cookies aren't marked secure.
+
+## Deploy to Vercel (alternative)
 
 1. Push this folder to a GitHub repo and import it in Vercel.
 2. In the Vercel project, open **Storage** and add **Neon** (Postgres) from the Marketplace. That sets `DATABASE_URL` for you.
@@ -87,4 +114,4 @@ Never set `EMAIL_DEV_LINKS` on a public deployment.
 
 ## Stack
 
-Next.js 15 (App Router, server actions), PostgreSQL through `pg`, Resend over its HTTP API, and Vercel Cron. No other runtime dependencies.
+Next.js 15 (App Router, server actions, standalone output), PostgreSQL through `pg`, Resend over its HTTP API, Docker Compose with Caddy on EC2 (or Vercel with Vercel Cron). No other runtime dependencies.

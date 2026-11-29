@@ -1,2 +1,5 @@
 /** @type {import('next').NextConfig} */
-export default { serverExternalPackages: ['pg'] };
+export default {
+  output: 'standalone', // self-contained server for Docker / EC2
+  serverExternalPackages: ['pg'],
+};

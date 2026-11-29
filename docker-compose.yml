@@ -1,0 +1,59 @@
+# CartWise on a single EC2 instance: app + Postgres + HTTPS proxy + daily re-check.
+# Configure in .env (created by scripts/ec2-setup.sh). Start: docker compose up -d --build
+services:
+  db:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: cartwise
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
+      POSTGRES_DB: cartwise
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U cartwise"]
+      interval: 5s
+      retries: 20
+
+  app:
+    build: .
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    env_file: .env
+    environment:
+      DATABASE_URL: postgres://cartwise:${POSTGRES_PASSWORD}@db:5432/cartwise
+    expose:
+      - "3000"
+
+  # Automatic HTTPS (Let's Encrypt) when DOMAIN is set; plain HTTP on port 80 otherwise.
+  caddy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    depends_on: [app]
+    ports:
+      - "80:80"
+      - "443:443"
+    environment:
+      SITE_ADDRESS: ${DOMAIN:-:80}
+    volumes:
+      - ./deploy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+
+  # Replaces Vercel Cron: re-checks every watch daily at 15:00 UTC.
+  cron:
+    image: alpine:3.20
+    restart: unless-stopped
+    depends_on: [app]
+    environment:
+      CRON_SECRET: ${CRON_SECRET:?set CRON_SECRET in .env}
+    volumes:
+      - ./deploy/cron.sh:/cron.sh:ro
+    command: ["sh", "/cron.sh"]
+
+volumes:
+  pgdata:
+  caddy_data:
+  caddy_config:
