@@ -1,0 +1,56 @@
+import Link from 'next/link';
+import { q } from '@/lib/db';
+import { addProduct, addRetailer, toggleProduct } from '../actions';
+
+export default async function Catalog({ searchParams }: { searchParams: Promise<{ error?: string }> }) {
+  const { error } = await searchParams;
+  const products = await q(`SELECT p.*, (SELECT count(*) FROM watches w WHERE w.product_id = p.id AND w.deleted_at IS NULL) AS watches
+                            FROM products p ORDER BY p.is_example, p.brand, p.model`);
+  const retailers = await q(`SELECT * FROM retailers ORDER BY is_example, name`);
+  return (
+    <>
+      <h1>Products &amp; retailers</h1>
+      {error && <div className="notice err">Fill in all required fields.</div>}
+      <h2>Products</h2>
+      <table>
+        <thead><tr><th>Product</th><th>Configuration</th><th>Watches</th><th></th></tr></thead>
+        <tbody>
+          {products.map((p) => (
+            <tr key={p.id}>
+              <td><Link href={`/products/${p.slug}`}>{p.brand} {p.model}</Link> {p.is_example && <span className="badge amber">Example</span>}
+                {!p.active && <span className="badge">Hidden</span>}</td>
+              <td>{p.configuration}</td><td>{p.watches}</td>
+              <td><form action={toggleProduct}><input type="hidden" name="id" value={p.id} /><button className="link" type="submit">{p.active ? 'Hide' : 'Show'}</button></form></td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+      <form action={addProduct} className="card stack">
+        <h3>Add a product</h3>
+        <div className="grid">
+          <div><label>Brand</label><input type="text" name="brand" required /></div>
+          <div><label>Model</label><input type="text" name="model" required /></div>
+          <div><label>Exact configuration</label><input type="text" name="configuration" required placeholder="e.g. with self-emptying base" /></div>
+        </div>
+        <div><label>Short description (optional)</label><input type="text" name="description" /></div>
+        <label className="check"><input type="checkbox" name="is_example" /> Example product (synthetic)</label>
+        <div><button type="submit">Add product</button></div>
+      </form>
+
+      <h2>Retailers</h2>
+      <table>
+        <thead><tr><th>Retailer</th><th>How prices are obtained</th></tr></thead>
+        <tbody>{retailers.map((r) => <tr key={r.id}><td>{r.name} {r.is_example && <span className="badge amber">Example</span>}</td><td>{r.data_basis}</td></tr>)}</tbody>
+      </table>
+      <form action={addRetailer} className="card stack">
+        <h3>Add a retailer</h3>
+        <div className="grid">
+          <div><label>Name</label><input type="text" name="name" required /></div>
+          <div><label>How prices are obtained</label><input type="text" name="data_basis" placeholder="Manual check of public listing" /></div>
+        </div>
+        <label className="check"><input type="checkbox" name="is_example" /> Example retailer (synthetic)</label>
+        <div><button type="submit">Add retailer</button></div>
+      </form>
+    </>
+  );
+}
