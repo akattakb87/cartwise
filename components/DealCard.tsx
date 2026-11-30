@@ -13,6 +13,12 @@ export default function DealCard({ item, inList, returnTo }: { item: ProductDeal
         {p.is_example && <span className="badge amber">Example</span>}
         {deal?.pctOffRegular ? <span className="badge green">{deal.pctOffRegular}% off listed price</span> : null}
       </div>
+      {p.image_url && (
+        <Link href={`/products/${p.slug}`} className="deal-img">
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src={p.image_url} alt="" loading="lazy" />
+        </Link>
+      )}
       <Link href={`/products/${p.slug}`} className="deal-title">
         <h3>{p.brand} {p.model}</h3>
         <div className="muted small">{p.configuration}</div>

@@ -6,6 +6,12 @@ Live: https://cartwiseapp.dev · US/USD · prices checked by hand during the pil
 
 **Sale events:** set `SALE_EVENT` (e.g. `Black Friday`, `Prime Day`, `Back to School`) and optionally `SALE_EVENT_NOTE` in Vercel to show a banner on the deals page during that event. Remove them afterwards; nothing else changes.
 
+### Live prices: official APIs only, no scraping
+CartWise never scrapes retailer websites: most retailers' terms forbid it, they block bots, and layouts change without warning. Automatic prices come only from official retailer APIs:
+
+- **Best Buy Products API** (built in). Get a key at developer.bestbuy.com (a company or domain email is required), then add `BESTBUY_API_KEY` in Vercel as a Secret. In `/admin/sources`, search Best Buy and click **Add**: the product is linked by SKU, so it's an exact match, and its price, regular price, shipping and online availability are stored as an automated price check. The hourly cron (`vercel.json`, needs Vercel Pro) syncs every linked SKU in batches of 100, then runs the alert rules. Shipping is stored as free, a known cost, or **unknown**; unknown never counts as a deal. Best Buy's limits are 5 calls per second and 50,000 per day.
+- Other retailers: CSV import (`/admin/import`) until they offer an API you're approved for (e.g. Walmart or Amazon affiliate APIs). Add each one as a module in `lib/sources/` that inserts observations with `source = 'automated'`.
+
 ### Deal-finder pages
 | Area | What it does |
 |---|---|

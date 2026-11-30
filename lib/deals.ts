@@ -5,7 +5,7 @@ import { latestObservations, toObs, type Obs } from './evaluate';
 
 export type ProductRow = {
   id: string; slug: string; brand: string; model: string; configuration: string; description: string;
-  category: string; is_example: boolean;
+  category: string; is_example: boolean; image_url: string | null;
 };
 
 export type ProductDeal = { product: ProductRow; deal: Deal<Obs> | null; lastChecked: Date | null; retailers: number };
@@ -39,7 +39,7 @@ export async function getDeals(opts: { ids?: string[]; slugs?: string[]; categor
     where.push(`lower(p.brand || ' ' || p.model || ' ' || p.configuration || ' ' || p.category) LIKE $${params.length}`);
   }
   const products = await q<ProductRow>(
-    `SELECT id, slug, brand, model, configuration, description, category, is_example FROM products p
+    `SELECT id, slug, brand, model, configuration, description, category, is_example, image_url FROM products p
      WHERE ${where.join(' AND ')} ORDER BY p.is_example, p.brand, p.model`, params);
   if (!products.length) return [];
 

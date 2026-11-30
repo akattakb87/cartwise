@@ -153,3 +153,19 @@ CREATE TABLE IF NOT EXISTS deal_clicks (
   source          text NOT NULL DEFAULT 'deal',
   created_at      timestamptz NOT NULL DEFAULT now()
 );
+
+-- Automated price sources (official retailer APIs only; no scraping).
+ALTER TABLE products ADD COLUMN IF NOT EXISTS source text;        -- e.g. 'bestbuy'
+ALTER TABLE products ADD COLUMN IF NOT EXISTS external_id text;   -- e.g. Best Buy SKU
+ALTER TABLE products ADD COLUMN IF NOT EXISTS image_url text;
+CREATE UNIQUE INDEX IF NOT EXISTS products_external ON products(source, external_id) WHERE external_id IS NOT NULL;
+
+CREATE TABLE IF NOT EXISTS source_syncs (
+  id            bigserial PRIMARY KEY,
+  source        text NOT NULL,
+  started_at    timestamptz NOT NULL DEFAULT now(),
+  finished_at   timestamptz,
+  products      integer NOT NULL DEFAULT 0,
+  observations  integer NOT NULL DEFAULT 0,
+  error         text
+);

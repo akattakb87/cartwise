@@ -10,7 +10,9 @@ export const STALE_HOURS = Number(process.env.STALE_HOURS || 26);
 /** Shown to users wherever a price appears. Must describe how prices are really checked. */
 export const CHECK_CADENCE =
   process.env.CHECK_CADENCE_TEXT ||
-  'During the pilot, prices are checked by hand on the retailer site about once a day. This is not continuous live monitoring.';
+  (process.env.BESTBUY_API_KEY
+    ? 'Best Buy prices update automatically about every hour from Best Buy\u2019s official API. Other retailers are checked by hand about once a day. Prices can change between checks.'
+    : 'During the pilot, prices are checked by hand on the retailer site about once a day. This is not continuous live monitoring.');
 
 /**
  * Optional sale-event banner, e.g. SALE_EVENT="Black Friday" or "Prime Day".

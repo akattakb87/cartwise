@@ -105,3 +105,24 @@ export async function deleteTest(f: FormData) {
   await q(`DELETE FROM test_log WHERE id = $1`, [s(f, 'id')]);
   revalidatePath('/admin/tests');
 }
+
+// ---- Automated sources (official retailer APIs) ----
+import { addBestBuyProduct, syncBestBuy } from '@/lib/sources/sync';
+
+export async function addFromBestBuy(f: FormData) {
+  await requireAdmin();
+  const sku = s(f, 'sku');
+  if (!/^\d{4,10}$/.test(sku)) redirect('/admin/sources?error=sku');
+  const res = await addBestBuyProduct(sku, s(f, 'category') || undefined);
+  const back = new URLSearchParams({ q: s(f, 'q') });
+  if ('error' in res) back.set('error', res.error); else back.set('added', res.slug);
+  redirect(`/admin/sources?${back}`);
+}
+
+export async function syncBestBuyNow() {
+  await requireAdmin();
+  const r = await syncBestBuy();
+  const back = new URLSearchParams({ synced: `${r.observations}/${r.products}`, alerts: String(r.alertsSent) });
+  if (r.error) back.set('error', r.error);
+  redirect(`/admin/sources?${back}`);
+}
