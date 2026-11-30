@@ -3,8 +3,9 @@ import { Pool, type QueryResultRow } from 'pg';
 const g = globalThis as unknown as { __cartwisePool?: Pool };
 
 function makePool() {
-  if (!process.env.DATABASE_URL) throw new Error('DATABASE_URL is not set');
-  return new Pool({ connectionString: process.env.DATABASE_URL, max: 5 });
+  const url = process.env.DATABASE_URL || process.env.POSTGRES_URL;
+  if (!url) throw new Error('DATABASE_URL is not set: connect a database (Neon) in the Vercel project Storage tab');
+  return new Pool({ connectionString: url, max: 5 });
 }
 
 export function pool(): Pool {
