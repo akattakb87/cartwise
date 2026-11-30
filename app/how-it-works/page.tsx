@@ -7,7 +7,7 @@ export default function HowItWorks() {
       <p className="lead">Accuracy matters more than volume. If we aren&rsquo;t sure an offer is real, we don&rsquo;t show it as a deal or email you about it.</p>
       <div className="card">
         <h2 style={{ marginTop: 0 }}>1. Build your list</h2>
-        <p>Pick the exact products you plan to buy this Black Friday. No account needed.</p>
+        <p>Pick the exact products you plan to buy, whenever you&rsquo;re shopping. No account needed.</p>
         <h2>2. We compare the retailers we check</h2>
         <p>For each product, the <b>best deal</b> is the lowest price plus shipping, before tax, among offers that pass every check below.
           &ldquo;% off&rdquo; compares to the regular price the retailer shows on its own listing. We don&rsquo;t make up reference prices.</p>

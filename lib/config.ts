@@ -12,6 +12,13 @@ export const CHECK_CADENCE =
   process.env.CHECK_CADENCE_TEXT ||
   'During the pilot, prices are checked by hand on the retailer site about once a day. This is not continuous live monitoring.';
 
+/**
+ * Optional sale-event banner, e.g. SALE_EVENT="Black Friday" or "Prime Day".
+ * Leave unset the rest of the year: the site works year-round without it.
+ */
+export const SALE_EVENT = (process.env.SALE_EVENT || '').trim().slice(0, 40);
+export const SALE_EVENT_NOTE = (process.env.SALE_EVENT_NOTE || '').trim().slice(0, 160);
+
 export const emailIsLive = () => Boolean(process.env.RESEND_API_KEY && process.env.EMAIL_FROM);
 
 /**

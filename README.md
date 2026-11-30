@@ -1,8 +1,10 @@
 # CartWise
 
-**Black Friday deal finder.** Shoppers browse a product list, add what they plan to buy, and see the **best verified deal** for each item: the lowest price plus shipping, before tax, across the retailers CartWise checks. Only offers confirmed as the exact model, new, in stock, with known shipping and recently checked count. If they want it cheaper, one email confirmation sets alerts for the whole list.
+**Year-round deal finder.** Shoppers browse a product list, add what they plan to buy, and see the **best verified deal** for each item: the lowest price plus shipping, before tax, across the retailers CartWise checks. Only offers confirmed as the exact model, new, in stock, with known shipping and recently checked count. If they want it cheaper, one email confirmation sets alerts for the whole list.
 
 Live: https://cartwiseapp.dev · US/USD · prices checked by hand during the pilot (bulk CSV import for volume).
+
+**Sale events:** set `SALE_EVENT` (e.g. `Black Friday`, `Prime Day`, `Back to School`) and optionally `SALE_EVENT_NOTE` in Vercel to show a banner on the deals page during that event. Remove them afterwards; nothing else changes.
 
 ### Deal-finder pages
 | Area | What it does |

@@ -1,7 +1,7 @@
 import Link from 'next/link';
 import { categories, categoryLabel, getDeals, type SortKey } from '@/lib/deals';
 import { readList } from '@/lib/list';
-import { CHECK_CADENCE } from '@/lib/config';
+import { CHECK_CADENCE, SALE_EVENT, SALE_EVENT_NOTE } from '@/lib/config';
 import DealCard from '@/components/DealCard';
 
 export const dynamic = 'force-dynamic';
@@ -23,11 +23,15 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ c
   return (
     <>
       <div className="hero">
-        <div className="badge green" style={{ marginBottom: 10 }}>Black Friday deal finder</div>
+        {SALE_EVENT ? (
+          <div className="event-banner"><b>{SALE_EVENT} is on.</b> {SALE_EVENT_NOTE || 'Prices move fast. Add what you need and we\u2019ll show the best verified deal on each.'}</div>
+        ) : (
+          <div className="badge green" style={{ marginBottom: 10 }}>Deal finder</div>
+        )}
         <h1>Pick what you want. We find the best verified deal.</h1>
         <p className="lead">
           Add products to your list and see the lowest price <b>plus shipping</b> across the retailers we check, counting
-          only offers confirmed as the exact model, in stock and recently checked. Want it cheaper? One email covers your whole list.
+          only offers confirmed as the exact model, in stock and recently checked. Not cheap enough yet? One email watches your whole list, any time of year.
         </p>
       </div>
 

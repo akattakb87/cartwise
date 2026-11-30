@@ -58,7 +58,7 @@ export default async function Observations({ searchParams }: { searchParams: Pro
         <div className="row"><button type="submit">Save price check and evaluate</button></div>
       </form>
 
-      <p className="small">Entering many prices for Black Friday? Use <a href="/admin/import">bulk CSV import</a>.</p>
+      <p className="small">Entering many prices at once? Use <a href="/admin/import">bulk CSV import</a>.</p>
       <form action={runAll}><button className="secondary" type="submit">Re-run alert rules for all watches</button></form>
 
       <h2>Recent price checks</h2>

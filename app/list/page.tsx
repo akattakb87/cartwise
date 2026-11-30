@@ -28,7 +28,7 @@ export default async function MyList({ searchParams }: { searchParams: Promise<{
   if (!items.length) {
     return (
       <div className="card" style={{ maxWidth: 620 }}>
-        <h1>Your Black Friday list is empty</h1>
+        <h1>Your shopping list is empty</h1>
         <p className="muted">Browse the products and tap <b>+ Add to list</b> on anything you plan to buy. We&rsquo;ll show the best verified deal for each one here.</p>
         <Link href="/" className="btn">Browse deals</Link>
       </div>
@@ -39,7 +39,7 @@ export default async function MyList({ searchParams }: { searchParams: Promise<{
     <div className="stack">
       <div className="spread">
         <div>
-          <h1>My Black Friday list</h1>
+          <h1>My shopping list</h1>
           <div className="muted small">{items.length} product{items.length === 1 ? '' : 's'} · best verified deal for each, price + shipping before tax</div>
         </div>
         <div className="row">

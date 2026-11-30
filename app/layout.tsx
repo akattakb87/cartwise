@@ -4,7 +4,7 @@ import { readList } from '@/lib/list';
 import './globals.css';
 
 export const metadata: Metadata = {
-  title: 'CartWise: the best verified Black Friday deal on everything on your list',
+  title: 'CartWise: the best verified deal on everything on your shopping list',
   description: 'Pick the exact product you already want, set your target including shipping, and get an alert when a verified offer meets it.',
 };
 
