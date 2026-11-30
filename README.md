@@ -6,11 +6,18 @@ Live: https://cartwiseapp.dev · US/USD · prices checked by hand during the pil
 
 **Sale events:** set `SALE_EVENT` (e.g. `Black Friday`, `Prime Day`, `Back to School`) and optionally `SALE_EVENT_NOTE` in Vercel to show a banner on the deals page during that event. Remove them afterwards; nothing else changes.
 
-### Live prices: official APIs only, no scraping
-CartWise never scrapes retailer websites: most retailers' terms forbid it, they block bots, and layouts change without warning. Automatic prices come only from official retailer APIs:
+### Live prices: official APIs and affiliate feeds only, no scraping
+CartWise never scrapes retailer websites; most retailers' terms forbid it. Every automatic price comes from an official source, and products are matched across sources by **barcode** (UPC/EAN, stored as a 14-digit GTIN on `products.gtin`). Set up everything in `/admin/sources` and `/admin/feeds`.
 
-- **Best Buy Products API** (built in). Get a key at developer.bestbuy.com (a company or domain email is required), then add `BESTBUY_API_KEY` in Vercel as a Secret. In `/admin/sources`, search Best Buy and click **Add**: the product is linked by SKU, so it's an exact match, and its price, regular price, shipping and online availability are stored as an automated price check. The hourly cron (`vercel.json`, needs Vercel Pro) syncs every linked SKU in batches of 100, then runs the alert rules. Shipping is stored as free, a known cost, or **unknown**; unknown never counts as a deal. Best Buy's limits are 5 calls per second and 50,000 per day.
-- Other retailers: CSV import (`/admin/import`) until they offer an API you're approved for (e.g. Walmart or Amazon affiliate APIs). Add each one as a module in `lib/sources/` that inserts observations with `source = 'automated'`.
+| Source | Env vars | Cadence | Matching | Notes |
+|---|---|---|---|---|
+| Best Buy Products API | `BESTBUY_API_KEY` | hourly | SKU (added in admin; UPC saved as barcode) | key needs a company/domain email |
+| eBay Browse API | `EBAY_CLIENT_ID`, `EBAY_CLIENT_SECRET` (+ optional `EBAY_AFFILIATE_CAMPAIGN_ID`) | every 3 h | barcode → new, Buy It Now, US, sellers ≥98% & 100+ ratings | calculated shipping is stored as unknown, never a deal |
+| Kroger Products API | `KROGER_CLIENT_ID`, `KROGER_CLIENT_SECRET`, `KROGER_LOCATION_ID` | every 6 h | barcode → Kroger product ID | prices for one store, labeled pickup/in-store |
+| Affiliate feeds (Impact for Walmart and Target, CJ, Awin, Rakuten, Google format) | feed URL entered in `/admin/feeds` | daily at `FEEDS_HOUR_UTC` | barcode column in the feed | streams CSV/TSV/pipe, gzip OK; cheapest in-stock row per product; unknown stock or shipping isn't a deal |
+| Amazon Creators API | not built | — | — | needs an Associates account with 10 sales in 30 days; PA-API retired May 2026 |
+
+The hourly cron (`/api/cron/evaluate`) runs each due source, then the alert rules. Sync history is in `source_syncs`. The site footer discloses affiliate links, and the "checked" text names which sources are automatic.
 
 ### Deal-finder pages
 | Area | What it does |

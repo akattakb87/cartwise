@@ -169,3 +169,21 @@ CREATE TABLE IF NOT EXISTS source_syncs (
   observations  integer NOT NULL DEFAULT 0,
   error         text
 );
+
+-- Barcode used to match one product across every price source (14-digit GTIN).
+ALTER TABLE products ADD COLUMN IF NOT EXISTS gtin text;
+CREATE INDEX IF NOT EXISTS products_gtin ON products(gtin) WHERE gtin IS NOT NULL;
+
+-- Affiliate network product feeds (Impact, CJ, Awin, Rakuten, Google-format). Matched to products by GTIN.
+CREATE TABLE IF NOT EXISTS affiliate_feeds (
+  id              uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  name            text NOT NULL,
+  retailer_name   text NOT NULL,
+  network         text NOT NULL DEFAULT 'other',
+  url             text NOT NULL,
+  mapping         jsonb NOT NULL DEFAULT '{}'::jsonb,   -- optional column overrides
+  active          boolean NOT NULL DEFAULT true,
+  last_run_at     timestamptz,
+  last_status     text,
+  created_at      timestamptz NOT NULL DEFAULT now()
+);

@@ -28,7 +28,8 @@ export default async function RootLayout({ children }: { children: React.ReactNo
         <footer className="site">
           <div className="wrap">
             CartWise pilot. US prices in USD, before tax. Prices are checked on a set schedule and can change after checking;
-            confirm the final price at the retailer. CartWise does not buy anything for you.
+            confirm the final price at the retailer. CartWise does not buy anything for you. Some links to retailers are affiliate links:
+            CartWise may earn a commission at no extra cost to you, and that never changes which deal is shown as best.
           </div>
         </footer>
       </body>

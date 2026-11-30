@@ -5,6 +5,7 @@ import { revalidatePath } from 'next/cache';
 import { q } from '@/lib/db';
 import { parseDollars } from '@/lib/rules';
 import { runEvaluation } from '@/lib/evaluate';
+import { normalizeGtin } from '@/lib/gtin';
 
 import { headers } from 'next/headers';
 
@@ -25,9 +26,20 @@ export async function addProduct(f: FormData) {
   const brand = s(f, 'brand'), model = s(f, 'model'), configuration = s(f, 'configuration');
   if (!brand || !model || !configuration) redirect('/admin/catalog?error=product');
   const category = slugify(s(f, 'category') || 'other');
-  await q(`INSERT INTO products (slug, brand, model, configuration, description, is_example, category)
-           VALUES ($1,$2,$3,$4,$5,$6,$7) ON CONFLICT (slug) DO NOTHING`,
-    [slugify(`${brand} ${model} ${configuration}`), brand, model, configuration, s(f, 'description'), b(f, 'is_example'), category]);
+  const gtin = s(f, 'gtin') ? normalizeGtin(s(f, 'gtin')) : null;
+  if (s(f, 'gtin') && !gtin) redirect('/admin/catalog?error=gtin');
+  await q(`INSERT INTO products (slug, brand, model, configuration, description, is_example, category, gtin)
+           VALUES ($1,$2,$3,$4,$5,$6,$7,$8) ON CONFLICT (slug) DO NOTHING`,
+    [slugify(`${brand} ${model} ${configuration}`), brand, model, configuration, s(f, 'description'), b(f, 'is_example'), category, gtin]);
+  revalidatePath('/admin/catalog');
+}
+
+export async function setGtin(f: FormData) {
+  await requireAdmin();
+  const raw = s(f, 'gtin');
+  const gtin = raw ? normalizeGtin(raw) : null;
+  if (raw && !gtin) redirect('/admin/catalog?error=gtin');
+  await q(`UPDATE products SET gtin = $2 WHERE id = $1`, [s(f, 'id'), gtin]);
   revalidatePath('/admin/catalog');
 }
 
@@ -125,4 +137,59 @@ export async function syncBestBuyNow() {
   const back = new URLSearchParams({ synced: `${r.observations}/${r.products}`, alerts: String(r.alertsSent) });
   if (r.error) back.set('error', r.error);
   redirect(`/admin/sources?${back}`);
+}
+
+import { syncEbay, syncKroger, syncFeed, addKrogerProduct, krogerSearch } from '@/lib/sources/sync';
+
+export async function runEbayNow() {
+  await requireAdmin();
+  const r = await syncEbay();
+  redirect(`/admin/sources?ran=ebay&saved=${r.observations}&of=${r.products}&alerts=${r.alertsSent}${r.error ? `&error=${encodeURIComponent(r.error)}` : ''}#ebay`);
+}
+
+export async function runKrogerNow() {
+  await requireAdmin();
+  const r = await syncKroger();
+  redirect(`/admin/sources?ran=kroger&saved=${r.observations}&of=${r.products}&alerts=${r.alertsSent}${r.error ? `&error=${encodeURIComponent(r.error)}` : ''}#kroger`);
+}
+
+export async function addFromKroger(f: FormData) {
+  await requireAdmin();
+  const term = s(f, 'kq');
+  const hit = (await krogerSearch(term)).find((p) => p.productId === s(f, 'productId'));
+  if (!hit) redirect(`/admin/sources?kq=${encodeURIComponent(term)}&kerror=notfound#kroger`);
+  const res = await addKrogerProduct(hit!, s(f, 'category') || 'grocery');
+  if ('error' in res) redirect(`/admin/sources?kq=${encodeURIComponent(term)}&kerror=${encodeURIComponent(res.error)}#kroger`);
+  redirect(`/admin/sources?kq=${encodeURIComponent(term)}&kadded=${'slug' in res ? res.slug : ''}#kroger`);
+}
+
+const FEED_FIELDS = ['gtin', 'price', 'regular', 'url', 'availability', 'shipping', 'condition'];
+
+export async function addFeed(f: FormData) {
+  await requireAdmin();
+  const name = s(f, 'name'), retailer = s(f, 'retailer_name'), url = s(f, 'url');
+  if (!name || !retailer || !/^https?:\/\//.test(url)) redirect('/admin/feeds?error=fields');
+  const mapping: Record<string, string> = {};
+  for (const k of FEED_FIELDS) if (s(f, `col_${k}`)) mapping[k] = s(f, `col_${k}`);
+  await q(`INSERT INTO affiliate_feeds (name, retailer_name, network, url, mapping) VALUES ($1,$2,$3,$4,$5)`,
+    [name, retailer, s(f, 'network') || 'other', url, JSON.stringify(mapping)]);
+  redirect('/admin/feeds?added=1');
+}
+
+export async function runFeedNow(f: FormData) {
+  await requireAdmin();
+  await syncFeed(s(f, 'id'));
+  redirect('/admin/feeds?ran=1');
+}
+
+export async function toggleFeed(f: FormData) {
+  await requireAdmin();
+  await q(`UPDATE affiliate_feeds SET active = NOT active WHERE id = $1`, [s(f, 'id')]);
+  revalidatePath('/admin/feeds');
+}
+
+export async function deleteFeed(f: FormData) {
+  await requireAdmin();
+  await q(`DELETE FROM affiliate_feeds WHERE id = $1`, [s(f, 'id')]);
+  redirect('/admin/feeds');
 }

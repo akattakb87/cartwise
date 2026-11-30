@@ -25,9 +25,10 @@ export async function importProducts(_prev: ImportState, form: FormData): Promis
     await client.query('BEGIN');
     for (const r of rows) {
       const res = await client.query(
-        `INSERT INTO products (slug, brand, model, configuration, category, description)
-         VALUES ($1,$2,$3,$4,$5,$6) ON CONFLICT (slug) DO UPDATE SET category = EXCLUDED.category, description = EXCLUDED.description, active = true`,
-        [slugify(`${r.brand} ${r.model} ${r.configuration}`), r.brand, r.model, r.configuration, slugify(r.category), r.description]);
+        `INSERT INTO products (slug, brand, model, configuration, category, description, gtin)
+         VALUES ($1,$2,$3,$4,$5,$6,$7) ON CONFLICT (slug) DO UPDATE SET category = EXCLUDED.category, description = EXCLUDED.description,
+           gtin = coalesce(EXCLUDED.gtin, products.gtin), active = true`,
+        [slugify(`${r.brand} ${r.model} ${r.configuration}`), r.brand, r.model, r.configuration, slugify(r.category), r.description, r.gtin]);
       added += res.rowCount ?? 0;
     }
     await client.query('COMMIT');

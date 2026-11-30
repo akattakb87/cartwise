@@ -1,9 +1,9 @@
 import ImportForm from './ImportForm';
 import { importPrices, importProducts } from './actions';
 
-const PRODUCT_EXAMPLE = `brand,model,configuration,category,description
-Example,TV 65,"65-inch, 2025 model",tv,Synthetic example row
-Example,Buds Pro,"noise cancelling, black",headphones,`;
+const PRODUCT_EXAMPLE = `brand,model,configuration,category,gtin,description
+Example,TV 65,"65-inch, 2025 model",tv,,Synthetic example row
+Example,Buds Pro,"noise cancelling, black",headphones,,`;
 
 const PRICE_EXAMPLE = `product,retailer,price,shipping,regular_price,in_stock,exact_match,seller,url,checked_at
 example-tv-65-65-inch-2025-model,Example Store,899.99,free,1299.99,yes,yes,Example Store,https://example.com/tv,
@@ -20,7 +20,7 @@ export default function ImportPage() {
 
       <div className="card stack">
         <h2 style={{ marginTop: 0 }}>1. Products</h2>
-        <p className="small muted">Columns: <code>brand, model, configuration, category, description</code>. The configuration is what makes a product exact
+        <p className="small muted">Columns: <code>brand, model, configuration, category</code>, optional <code>gtin</code> (UPC/EAN barcode, which links eBay, Kroger and affiliate-feed prices automatically) and <code>description</code>. The configuration is what makes a product exact
           (size, color, bundle). Re-importing the same brand/model/configuration updates it rather than duplicating it.</p>
         <ImportForm action={importProducts} placeholder={PRODUCT_EXAMPLE} button="Import products" />
       </div>

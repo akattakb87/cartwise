@@ -3,7 +3,9 @@ import { q } from '@/lib/db';
 import { formatCents } from '@/lib/rules';
 import { absTime, timeAgo } from '@/lib/format';
 import { bestBuyConfigured, categoryFromPath, mapOffer, searchBestBuy, type BestBuyProduct } from '@/lib/sources/bestbuy';
-import { addFromBestBuy, syncBestBuyNow } from '../actions';
+import { addFromBestBuy, addFromKroger, runEbayNow, runKrogerNow, syncBestBuyNow } from '../actions';
+import { ebayConfigured } from '@/lib/sources/ebay';
+import { krogerConfigured, krogerSearch, mapKrogerProduct, type KrogerProduct } from '@/lib/sources/kroger';
 
 export default async function Sources({ searchParams }: { searchParams: Promise<Record<string, string>> }) {
   const sp = await searchParams;
@@ -17,15 +19,35 @@ export default async function Sources({ searchParams }: { searchParams: Promise<
   }
   const linked = await q(`SELECT external_id, slug FROM products WHERE source = 'bestbuy' AND external_id IS NOT NULL`);
   const linkedSkus = new Map(linked.map((r) => [r.external_id, r.slug]));
-  const syncs = await q(`SELECT * FROM source_syncs WHERE source = 'bestbuy' ORDER BY started_at DESC LIMIT 8`);
+  const syncs = await q(`SELECT * FROM source_syncs ORDER BY started_at DESC LIMIT 15`);
+  const withGtin = Number((await q(`SELECT count(*) AS n FROM products WHERE active AND gtin IS NOT NULL`))[0].n);
+  const feeds = Number((await q(`SELECT count(*) AS n FROM affiliate_feeds WHERE active`))[0].n);
+  const ebayOn = ebayConfigured(), krogerOn = krogerConfigured();
+  const kq = (sp.kq ?? '').trim().slice(0, 60);
+  let kResults: KrogerProduct[] = []; let kError: string | null = null;
+  if (krogerOn && kq) { try { kResults = await krogerSearch(kq); } catch (e: any) { kError = String(e?.message ?? e); } }
+  const status = (on: boolean) => on ? <span className="badge green">Connected</span> : <span className="badge">Not set up</span>;
 
   return (
     <>
-      <h1>Live prices from Best Buy</h1>
-      <p className="muted small" style={{ maxWidth: 780 }}>
-        CartWise gets automatic prices only from official retailer APIs, never by scraping sites. Products you add here are linked by
-        Best Buy SKU, so they&rsquo;re an exact match by definition. Their price, regular price, shipping and online availability update every hour.
+      <h1>Live price sources</h1>
+      <p className="muted small" style={{ maxWidth: 800 }}>
+        CartWise gets automatic prices only from official retailer APIs and affiliate feeds, never by scraping websites. eBay, Kroger and
+        affiliate feeds find your products by <b>barcode</b> (UPC/EAN), so give products a barcode under Products &amp; retailers.
+        {' '}<b>{withGtin}</b> active product{withGtin === 1 ? ' has' : 's have'} a barcode.
       </p>
+      <table>
+        <thead><tr><th>Source</th><th>Status</th><th>Updates</th><th>How products are matched</th></tr></thead>
+        <tbody>
+          <tr><td><a href="#bestbuy">Best Buy</a></td><td>{status(configured)}</td><td>Every hour</td><td>Added by SKU below</td></tr>
+          <tr><td><a href="#ebay">eBay</a></td><td>{status(ebayOn)}</td><td>Every 3 hours</td><td>Barcode → new, Buy It Now, trusted sellers</td></tr>
+          <tr><td><a href="#kroger">Kroger</a> (groceries)</td><td>{status(krogerOn)}</td><td>Every 6 hours</td><td>Barcode → price at your Kroger store</td></tr>
+          <tr><td><Link href="/admin/feeds">Affiliate feeds</Link> (Walmart and Target via Impact, CJ, Awin, Rakuten)</td><td>{feeds ? <span className="badge green">{feeds} active</span> : <span className="badge">None yet</span>}</td><td>Daily</td><td>Barcode column in the feed</td></tr>
+          <tr><td>Amazon</td><td><span className="badge">Not available yet</span></td><td>—</td><td className="small">Creators API requires an Amazon Associates account with 10 sales in 30 days</td></tr>
+        </tbody>
+      </table>
+
+      <h2 id="bestbuy">Best Buy</h2>
 
       {!configured ? (
         <div className="card stack">
@@ -90,12 +112,72 @@ export default async function Sources({ searchParams }: { searchParams: Promise<
         </>
       )}
 
+      <h2 id="ebay">eBay</h2>
+      {!ebayOn ? (
+        <div className="card small">
+          <ol style={{ margin: 0, paddingLeft: 18 }}>
+            <li>Join the free eBay Developers Program at <a href="https://developer.ebay.com" target="_blank" rel="noopener">developer.ebay.com</a> (use a business email) and create a <b>Production</b> keyset.</li>
+            <li>Add <code>EBAY_CLIENT_ID</code> (App ID) and <code>EBAY_CLIENT_SECRET</code> (Cert ID) in Vercel as Secrets. Optional: <code>EBAY_AFFILIATE_CAMPAIGN_ID</code> from the eBay Partner Network for commission links.</li>
+            <li>Redeploy. Every product with a barcode is then checked every 3 hours: new condition, Buy It Now, shipped to the US, from sellers with at least 98% positive feedback and 100+ ratings. Calculated shipping counts as unknown, so those listings aren&rsquo;t shown as deals.</li>
+          </ol>
+        </div>
+      ) : (
+        <div className="row">
+          <form action={runEbayNow}><button type="submit" className="secondary">Check eBay for all {withGtin} products with a barcode now</button></form>
+          {sp.ran === 'ebay' && <span className={`notice ${sp.error ? 'err' : 'ok'}`}>Saved {sp.saved} eBay price checks for {sp.of} products, {sp.alerts} alert(s).{sp.error ? ` Error: ${sp.error}` : ''}</span>}
+        </div>
+      )}
+
+      <h2 id="kroger">Kroger (groceries)</h2>
+      {!krogerOn ? (
+        <div className="card small">
+          <ol style={{ margin: 0, paddingLeft: 18 }}>
+            <li>Register an app at <a href="https://developer.kroger.com" target="_blank" rel="noopener">developer.kroger.com</a> (Public API, scope <code>product.compact</code>).</li>
+            <li>Add <code>KROGER_CLIENT_ID</code> and <code>KROGER_CLIENT_SECRET</code> as Secrets, and <code>KROGER_LOCATION_ID</code>: the 8-character store ID whose prices you&rsquo;ll show. Kroger prices differ by store.</li>
+            <li>Redeploy. Search Kroger here to add groceries; products with a barcode are re-priced every 6 hours. Prices are labeled as pickup/in-store prices at that store.</li>
+          </ol>
+        </div>
+      ) : (
+        <>
+          {sp.kadded && <div className="notice ok">Added. <Link href={`/products/${sp.kadded}`}>View product</Link>.</div>}
+          {sp.kerror && <div className="notice err">{sp.kerror}</div>}
+          {sp.ran === 'kroger' && <div className={`notice ${sp.error ? 'err' : 'ok'}`}>Saved {sp.saved} Kroger price checks for {sp.of} products, {sp.alerts} alert(s).{sp.error ? ` Error: ${sp.error}` : ''}</div>}
+          <div className="spread">
+            <form action="/admin/sources#kroger" method="get" className="row" style={{ flex: '1 1 420px' }}>
+              <input type="text" name="kq" defaultValue={kq} placeholder="Search Kroger, e.g. coffee" style={{ flex: 1 }} />
+              <button type="submit">Search</button>
+            </form>
+            <form action={runKrogerNow}><button type="submit" className="secondary">Re-price all at Kroger now</button></form>
+          </div>
+          {kError && <div className="notice err">{kError}</div>}
+          {kq && !kError && (
+            <table>
+              <thead><tr><th>Item</th><th>Price at store</th><th>Available</th><th></th></tr></thead>
+              <tbody>
+                {kResults.length === 0 && <tr><td colSpan={4} className="muted">No results.</td></tr>}
+                {kResults.map((p) => { const o = mapKrogerProduct(p); return (
+                  <tr key={p.productId}>
+                    <td><b>{p.description}</b><div className="tiny muted">{p.brand} · UPC {p.upc ?? p.productId}</div></td>
+                    <td>{o ? formatCents(o.priceCents) : 'No price'}{o?.regularPriceCents ? <div className="tiny muted">was <s>{formatCents(o.regularPriceCents)}</s></div> : null}</td>
+                    <td className="small">{o?.inStock ? 'Yes' : 'No'}</td>
+                    <td><form action={addFromKroger} className="row" style={{ gap: 6, flexWrap: 'nowrap' }}>
+                      <input type="hidden" name="productId" value={p.productId} /><input type="hidden" name="kq" value={kq} />
+                      <input type="text" name="category" defaultValue="grocery" style={{ width: 110 }} aria-label="Category" />
+                      <button type="submit">Add</button></form></td>
+                  </tr>); })}
+              </tbody>
+            </table>
+          )}
+        </>
+      )}
+
       <h2>Recent syncs</h2>
       {syncs.length === 0 ? <p className="muted small">None yet.</p> : (
         <table>
-          <thead><tr><th>Started</th><th>Linked products</th><th>Price checks saved</th><th>Status</th></tr></thead>
+          <thead><tr><th>Source</th><th>Started</th><th>Products</th><th>Price checks saved</th><th>Status</th></tr></thead>
           <tbody>{syncs.map((r) => (
             <tr key={r.id}>
+              <td className="small">{r.source}</td>
               <td className="small" title={absTime(r.started_at)}>{timeAgo(r.started_at)}</td>
               <td>{r.products}</td><td>{r.observations}</td>
               <td>{r.error ? <span className="badge red" title={r.error}>Failed</span> : r.finished_at ? <span className="badge green">OK</span> : <span className="badge">Running</span>}

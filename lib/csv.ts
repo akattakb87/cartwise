@@ -1,5 +1,6 @@
 // Minimal CSV parsing + validation for admin bulk import. Pure functions (unit-tested).
 import { parseDollars } from './rules.ts';
+import { normalizeGtin } from './gtin.ts';
 
 export function parseCsv(text: string): string[][] {
   const rows: string[][] = [];
@@ -85,7 +86,7 @@ export function validatePriceCsv(text: string, now = new Date()): { rows: PriceR
   return { rows, errors };
 }
 
-export type ProductRowIn = { line: number; brand: string; model: string; configuration: string; category: string; description: string };
+export type ProductRowIn = { line: number; brand: string; model: string; configuration: string; category: string; description: string; gtin: string | null };
 
 export function validateProductCsv(text: string): { rows: ProductRowIn[]; errors: string[] } {
   const { header, records } = toObjects(text);
@@ -94,7 +95,10 @@ export function validateProductCsv(text: string): { rows: ProductRowIn[]; errors
   if (errors.length) return { rows: [], errors };
   const rows = records.map((r, i) => {
     for (const k of ['brand', 'model', 'configuration', 'category']) if (!r[k]) errors.push(`Line ${i + 2}: ${k} is empty.`);
-    return { line: i + 2, brand: r.brand, model: r.model, configuration: r.configuration, category: r.category, description: r.description ?? '' };
+    const rawG = r.gtin || r.upc || r.ean || '';
+    const gtin = rawG ? normalizeGtin(rawG) : null;
+    if (rawG && !gtin) errors.push(`Line ${i + 2}: barcode "${rawG}" is not a valid UPC/EAN/GTIN.`);
+    return { line: i + 2, brand: r.brand, model: r.model, configuration: r.configuration, category: r.category, description: r.description ?? '', gtin };
   });
   if (!records.length) errors.push('No data rows found below the header.');
   return { rows, errors };

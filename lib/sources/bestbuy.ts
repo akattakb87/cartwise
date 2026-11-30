@@ -3,12 +3,12 @@
 // No scraping: every price here comes from Best Buy's own API.
 
 export const BESTBUY_FIELDS = [
-  'sku', 'name', 'manufacturer', 'modelNumber', 'salePrice', 'regularPrice', 'onSale', 'freeShipping',
+  'sku', 'upc', 'name', 'manufacturer', 'modelNumber', 'salePrice', 'regularPrice', 'onSale', 'freeShipping',
   'shippingCost', 'onlineAvailability', 'condition', 'url', 'image', 'categoryPath.name',
 ].join(',');
 
 export type BestBuyProduct = {
-  sku: number; name: string; manufacturer?: string | null; modelNumber?: string | null;
+  sku: number; upc?: string | null; name: string; manufacturer?: string | null; modelNumber?: string | null;
   salePrice?: number | null; regularPrice?: number | null; onSale?: boolean;
   freeShipping?: boolean; shippingCost?: number | string | null; onlineAvailability?: boolean;
   condition?: string | null; url?: string | null; image?: string | null;

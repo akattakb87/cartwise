@@ -10,9 +10,18 @@ export const STALE_HOURS = Number(process.env.STALE_HOURS || 26);
 /** Shown to users wherever a price appears. Must describe how prices are really checked. */
 export const CHECK_CADENCE =
   process.env.CHECK_CADENCE_TEXT ||
-  (process.env.BESTBUY_API_KEY
-    ? 'Best Buy prices update automatically about every hour from Best Buy\u2019s official API. Other retailers are checked by hand about once a day. Prices can change between checks.'
+  automaticCadence();
+
+function automaticCadence(): string {
+  const parts: string[] = [];
+  if (process.env.BESTBUY_API_KEY) parts.push('Best Buy every hour');
+  if (process.env.EBAY_CLIENT_ID && process.env.EBAY_CLIENT_SECRET) parts.push('eBay every 3 hours');
+  if (process.env.KROGER_CLIENT_ID && process.env.KROGER_LOCATION_ID) parts.push('Kroger every 6 hours (one store)');
+  const auto = parts.length ? `Prices update automatically from official retailer APIs and affiliate feeds (${parts.join(', ')}; affiliate feeds daily). ` : '';
+  return auto + (parts.length
+    ? 'Some retailers are checked by hand about once a day. Prices can change between checks.'
     : 'During the pilot, prices are checked by hand on the retailer site about once a day. This is not continuous live monitoring.');
+}
 
 /**
  * Optional sale-event banner, e.g. SALE_EVENT="Black Friday" or "Prime Day".
