@@ -24,9 +24,10 @@ export async function addProduct(f: FormData) {
   await requireAdmin();
   const brand = s(f, 'brand'), model = s(f, 'model'), configuration = s(f, 'configuration');
   if (!brand || !model || !configuration) redirect('/admin/catalog?error=product');
-  await q(`INSERT INTO products (slug, brand, model, configuration, description, is_example)
-           VALUES ($1,$2,$3,$4,$5,$6) ON CONFLICT (slug) DO NOTHING`,
-    [slugify(`${brand} ${model} ${configuration}`), brand, model, configuration, s(f, 'description'), b(f, 'is_example')]);
+  const category = slugify(s(f, 'category') || 'other');
+  await q(`INSERT INTO products (slug, brand, model, configuration, description, is_example, category)
+           VALUES ($1,$2,$3,$4,$5,$6,$7) ON CONFLICT (slug) DO NOTHING`,
+    [slugify(`${brand} ${model} ${configuration}`), brand, model, configuration, s(f, 'description'), b(f, 'is_example'), category]);
   revalidatePath('/admin/catalog');
 }
 
@@ -50,6 +51,8 @@ export async function addObservation(f: FormData) {
   const price = parseDollars(s(f, 'price'));
   const shippingUnknown = b(f, 'shipping_unknown');
   const shipping = shippingUnknown ? null : parseDollars(s(f, 'shipping') || '0');
+  const regular = s(f, 'regular_price') ? parseDollars(s(f, 'regular_price')) : null;
+  if (s(f, 'regular_price') && !regular) redirect('/admin/observations?error=1');
   const url = s(f, 'offer_url');
   if (!price || (!shippingUnknown && shipping === null) || !/^https?:\/\//.test(url)) redirect('/admin/observations?error=1');
   let observedAt = new Date();
@@ -65,11 +68,11 @@ export async function addObservation(f: FormData) {
   if (!retailer || !product) redirect('/admin/observations?error=1');
   await q(
     `INSERT INTO observations (product_id, retailer_id, price_cents, shipping_cents, condition, seller, seller_approved,
-       in_stock, exact_match, requires_coupon, offer_url, observed_at, source, is_example, note)
-     VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,'manual',$13,$14)`,
+       in_stock, exact_match, requires_coupon, offer_url, observed_at, source, is_example, note, regular_price_cents)
+     VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,'manual',$13,$14,$15)`,
     [productId, s(f, 'retailer_id'), price, shipping, s(f, 'condition') || 'new', s(f, 'seller'), b(f, 'seller_approved'),
      b(f, 'in_stock'), b(f, 'exact_match'), b(f, 'requires_coupon'), url, observedAt,
-     retailer.is_example || product.is_example || b(f, 'is_example'), s(f, 'note')]);
+     retailer.is_example || product.is_example || b(f, 'is_example'), s(f, 'note'), regular]);
   const r = await runEvaluation({ productId });
   redirect(`/admin/observations?checked=${r.watchesChecked}&sent=${r.alertsSent}&failed=${r.alertsFailed}`);
 }

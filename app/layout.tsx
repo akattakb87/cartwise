@@ -1,13 +1,15 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
+import { readList } from '@/lib/list';
 import './globals.css';
 
 export const metadata: Metadata = {
-  title: 'CartWise: get one email when your product hits your price',
+  title: 'CartWise: the best verified Black Friday deal on everything on your list',
   description: 'Pick the exact product you already want, set your target including shipping, and get an alert when a verified offer meets it.',
 };
 
-export default function RootLayout({ children }: { children: React.ReactNode }) {
+export default async function RootLayout({ children }: { children: React.ReactNode }) {
+  const listCount = (await readList()).length;
   return (
     <html lang="en">
       <body>
@@ -15,8 +17,9 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
           <div className="wrap">
             <Link href="/" className="brand">CartWise</Link>
             <nav>
-              <Link href="/">Products</Link>
-              <Link href="/watches">My watches</Link>
+              <Link href="/">Deals</Link>
+              <Link href="/list">My list{listCount ? ` (${listCount})` : ''}</Link>
+              <Link href="/watches">Alerts</Link>
               <Link href="/how-it-works">How it works</Link>
             </nav>
           </div>

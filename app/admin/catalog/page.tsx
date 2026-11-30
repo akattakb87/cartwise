@@ -1,6 +1,7 @@
 import Link from 'next/link';
 import { q } from '@/lib/db';
 import { addProduct, addRetailer, toggleProduct } from '../actions';
+import { CATEGORY_LABELS, categoryLabel } from '@/lib/deals';
 
 export default async function Catalog({ searchParams }: { searchParams: Promise<{ error?: string }> }) {
   const { error } = await searchParams;
@@ -13,13 +14,13 @@ export default async function Catalog({ searchParams }: { searchParams: Promise<
       {error && <div className="notice err">Fill in all required fields.</div>}
       <h2>Products</h2>
       <table>
-        <thead><tr><th>Product</th><th>Configuration</th><th>Watches</th><th></th></tr></thead>
+        <thead><tr><th>Product</th><th>Slug (for CSV)</th><th>Category</th><th>Watches</th><th></th></tr></thead>
         <tbody>
           {products.map((p) => (
             <tr key={p.id}>
               <td><Link href={`/products/${p.slug}`}>{p.brand} {p.model}</Link> {p.is_example && <span className="badge amber">Example</span>}
                 {!p.active && <span className="badge">Hidden</span>}</td>
-              <td>{p.configuration}</td><td>{p.watches}</td>
+              <td className="tiny"><code>{p.slug}</code><div className="muted">{p.configuration}</div></td><td>{categoryLabel(p.category)}</td><td>{p.watches}</td>
               <td><form action={toggleProduct}><input type="hidden" name="id" value={p.id} /><button className="link" type="submit">{p.active ? 'Hide' : 'Show'}</button></form></td>
             </tr>
           ))}
@@ -30,7 +31,9 @@ export default async function Catalog({ searchParams }: { searchParams: Promise<
         <div className="grid">
           <div><label>Brand</label><input type="text" name="brand" required /></div>
           <div><label>Model</label><input type="text" name="model" required /></div>
-          <div><label>Exact configuration</label><input type="text" name="configuration" required placeholder="e.g. with self-emptying base" /></div>
+          <div><label>Exact configuration</label><input type="text" name="configuration" required placeholder="e.g. 65-inch, 2025 model" /></div>
+          <div><label>Category</label><input type="text" name="category" list="cats" required placeholder="tv, headphones, laptop…" />
+            <datalist id="cats">{Object.keys(CATEGORY_LABELS).map((c) => <option key={c} value={c} />)}</datalist></div>
         </div>
         <div><label>Short description (optional)</label><input type="text" name="description" /></div>
         <label className="check"><input type="checkbox" name="is_example" /> Example product (synthetic)</label>
@@ -39,8 +42,8 @@ export default async function Catalog({ searchParams }: { searchParams: Promise<
 
       <h2>Retailers</h2>
       <table>
-        <thead><tr><th>Retailer</th><th>How prices are obtained</th></tr></thead>
-        <tbody>{retailers.map((r) => <tr key={r.id}><td>{r.name} {r.is_example && <span className="badge amber">Example</span>}</td><td>{r.data_basis}</td></tr>)}</tbody>
+        <thead><tr><th>Retailer</th><th>Slug (for CSV)</th><th>How prices are obtained</th></tr></thead>
+        <tbody>{retailers.map((r) => <tr key={r.id}><td>{r.name} {r.is_example && <span className="badge amber">Example</span>}</td><td className="tiny"><code>{r.slug}</code></td><td>{r.data_basis}</td></tr>)}</tbody>
       </table>
       <form action={addRetailer} className="card stack">
         <h3>Add a retailer</h3>

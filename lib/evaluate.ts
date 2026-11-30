@@ -7,6 +7,7 @@ type ObsRow = {
   id: string; product_id: string; retailer_id: string; retailer_name: string; price_cents: number;
   shipping_cents: number | null; condition: string; seller: string; seller_approved: boolean; in_stock: boolean;
   exact_match: boolean; requires_coupon: boolean; offer_url: string; observed_at: Date; is_example: boolean;
+  regular_price_cents: number | null;
 };
 type WatchRow = {
   id: string; product_id: string; target_cents: number; condition: string; last_alert_total_cents: number | null;
@@ -19,7 +20,7 @@ export function toObs(r: ObsRow): Obs {
   return {
     id: r.id, retailerId: r.retailer_id, priceCents: r.price_cents, shippingCents: r.shipping_cents,
     condition: r.condition, sellerApproved: r.seller_approved, inStock: r.in_stock, exactMatch: r.exact_match,
-    requiresCoupon: r.requires_coupon, observedAt: new Date(r.observed_at), row: r,
+    requiresCoupon: r.requires_coupon, observedAt: new Date(r.observed_at), regularPriceCents: r.regular_price_cents, row: r,
   };
 }
 

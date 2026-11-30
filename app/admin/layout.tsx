@@ -9,6 +9,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
         <b>Admin</b>
         <Link href="/admin">Metrics</Link>
         <Link href="/admin/observations">Price checks</Link>
+        <Link href="/admin/import">Bulk import</Link>
         <Link href="/admin/catalog">Products &amp; retailers</Link>
         <Link href="/admin/alerts">Alerts &amp; emails</Link>
         <Link href="/admin/tests">User-test log</Link>

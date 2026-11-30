@@ -140,3 +140,16 @@ CREATE TABLE IF NOT EXISTS test_log (
 ALTER TABLE watches ADD COLUMN IF NOT EXISTS pending_target_cents integer;
 -- Target in force when the alert was sent (the watch's target can change later).
 ALTER TABLE alerts ADD COLUMN IF NOT EXISTS target_cents integer;
+
+-- Black Friday deal-finder additions.
+-- Strike-through "regular" price shown on the listing (the retailer's claim), optional.
+ALTER TABLE observations ADD COLUMN IF NOT EXISTS regular_price_cents integer CHECK (regular_price_cents > 0);
+CREATE INDEX IF NOT EXISTS products_category ON products(category) WHERE active;
+
+-- Clicks from a deal card/list to the retailer (not from an alert email).
+CREATE TABLE IF NOT EXISTS deal_clicks (
+  id              bigserial PRIMARY KEY,
+  observation_id  uuid NOT NULL REFERENCES observations(id) ON DELETE CASCADE,
+  source          text NOT NULL DEFAULT 'deal',
+  created_at      timestamptz NOT NULL DEFAULT now()
+);

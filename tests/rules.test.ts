@@ -61,3 +61,30 @@ test('parses dollar input', () => {
   assert.equal(parseDollars('-5'), null);
   assert.equal(parseDollars('1.234'), null);
 });
+
+import { bestDeal, trustCheck } from '../lib/rules.ts';
+
+test('trustCheck matches the alert rules', () => {
+  assert.equal(trustCheck(obs(), 'new', now), null);
+  assert.equal(trustCheck(obs({ shippingCents: null }), 'new', now), 'unknown_shipping');
+  assert.equal(trustCheck(obs({ observedAt: hoursAgo(30) }), 'new', now), 'stale');
+});
+
+test('bestDeal picks the lowest trusted total and ignores doubtful offers', () => {
+  const d = bestDeal([
+    obs({ id: 'a', retailerId: 'r1', priceCents: 30000, shippingCents: null }),        // cheapest but unknown shipping
+    obs({ id: 'b', retailerId: 'r2', priceCents: 34900, shippingCents: 1000 }),        // 35900
+    obs({ id: 'c', retailerId: 'r3', priceCents: 35500, shippingCents: 0, regularPriceCents: 49900 }), // 35500 best
+    obs({ id: 'd', retailerId: 'r4', priceCents: 20000, inStock: false }),
+  ], now)!;
+  assert.equal(d.observation.id, 'c');
+  assert.equal(d.totalCents, 35500);
+  assert.equal(d.pctOffRegular, 29);
+  assert.deepEqual(d.others.map((o) => o.observation.id), ['b']);
+});
+
+test('bestDeal: no fake discount when regular price is missing or not higher', () => {
+  assert.equal(bestDeal([obs()], now)!.pctOffRegular, null);
+  assert.equal(bestDeal([obs({ regularPriceCents: 37900 })], now)!.pctOffRegular, null);
+  assert.equal(bestDeal([obs({ shippingCents: null })], now), null);
+});

@@ -12,6 +12,8 @@ export type ObservationInput = {
   exactMatch: boolean;
   requiresCoupon: boolean;
   observedAt: Date;
+  /** Strike-through "regular" price shown on the retailer listing, if any. The retailer's claim, not ours. */
+  regularPriceCents?: number | null;
 };
 
 export type WatchInput = {
@@ -51,6 +53,57 @@ export function totalCents(o: Pick<ObservationInput, 'priceCents' | 'shippingCen
   return o.shippingCents === null ? null : o.priceCents + o.shippingCents;
 }
 
+/**
+ * Is this offer trustworthy enough to show as a deal or alert on? Returns the reason it isn't, or null.
+ * Shared by the alert rules and the "best deal" finder so both apply the same standard.
+ */
+export function trustCheck(
+  o: ObservationInput,
+  condition: string,
+  now: Date,
+  staleHours = DEFAULT_STALE_HOURS,
+): Exclude<Decision, 'eligible' | 'above_target' | 'already_alerted'> | null {
+  if (now.getTime() - o.observedAt.getTime() > staleHours * 3_600_000) return 'stale';
+  if (o.observedAt.getTime() > now.getTime() + 5 * 60_000) return 'stale'; // future-dated: don't trust
+  if (!o.inStock) return 'out_of_stock';
+  if (!o.exactMatch) return 'model_ambiguity';
+  if (o.shippingCents === null) return 'unknown_shipping';
+  if (o.condition !== condition) return 'condition_mismatch';
+  if (!o.sellerApproved) return 'seller_not_approved';
+  if (o.requiresCoupon) return 'coupon_condition';
+  return null;
+}
+
+export type Deal<T extends ObservationInput> = {
+  observation: T;
+  totalCents: number;
+  /** Percent below the retailer's own listed regular price (item price only), when the listing shows one. */
+  pctOffRegular: number | null;
+  /** Other trusted offers, cheapest first, for comparison. */
+  others: { observation: T; totalCents: number }[];
+};
+
+/**
+ * The best deal right now: lowest price + shipping among trusted, current offers (newest check per retailer).
+ * Ties go to the more recently checked offer. Returns null when no offer passes the trust checks.
+ */
+export function bestDeal<T extends ObservationInput>(
+  observations: T[],
+  now: Date,
+  staleHours = DEFAULT_STALE_HOURS,
+  condition = 'new',
+): Deal<T> | null {
+  const trusted = latestPerRetailer(observations)
+    .filter((o) => trustCheck(o, condition, now, staleHours) === null)
+    .map((o) => ({ observation: o, totalCents: o.priceCents + o.shippingCents! }))
+    .sort((a, b) => a.totalCents - b.totalCents || b.observation.observedAt.getTime() - a.observation.observedAt.getTime());
+  if (!trusted.length) return null;
+  const [best, ...others] = trusted;
+  const reg = best.observation.regularPriceCents;
+  const pct = reg && reg > best.observation.priceCents ? Math.round((1 - best.observation.priceCents / reg) * 100) : null;
+  return { ...best, pctOffRegular: pct && pct >= 1 ? pct : null, others };
+}
+
 /** Decide what a single observation means for a watch. Order matters: trust checks first. */
 export function judge(
   watch: WatchInput,
@@ -58,15 +111,9 @@ export function judge(
   now: Date,
   staleHours = DEFAULT_STALE_HOURS,
 ): Decision {
-  if (now.getTime() - o.observedAt.getTime() > staleHours * 3_600_000) return 'stale';
-  if (o.observedAt.getTime() > now.getTime() + 5 * 60_000) return 'stale'; // future-dated: don't trust
-  if (!o.inStock) return 'out_of_stock';
-  if (!o.exactMatch) return 'model_ambiguity';
-  if (o.shippingCents === null) return 'unknown_shipping';
-  if (o.condition !== watch.condition) return 'condition_mismatch';
-  if (!o.sellerApproved) return 'seller_not_approved';
-  if (o.requiresCoupon) return 'coupon_condition';
-  const total = o.priceCents + o.shippingCents;
+  const distrust = trustCheck(o, watch.condition, now, staleHours);
+  if (distrust) return distrust;
+  const total = o.priceCents + o.shippingCents!;
   if (total > watch.targetCents) return 'above_target';
   if (watch.lastAlertTotalCents !== null && total >= watch.lastAlertTotalCents) return 'already_alerted';
   return 'eligible';

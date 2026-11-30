@@ -14,7 +14,9 @@ export default async function AdminHome() {
       (SELECT count(*) FROM alerts WHERE email_status IN ('sent','dev_logged') AND is_example) AS alerts_example,
       (SELECT count(*) FROM alerts WHERE clicked_at IS NOT NULL AND NOT is_example) AS alerts_clicked,
       (SELECT count(*) FROM users WHERE unsubscribed_at IS NOT NULL) AS unsubscribed,
-      (SELECT count(*) FROM watches WHERE deleted_at IS NOT NULL) AS deleted`);
+      (SELECT count(*) FROM watches WHERE deleted_at IS NOT NULL) AS deleted,
+      (SELECT count(*) FROM deal_clicks dc JOIN observations o ON o.id = dc.observation_id WHERE NOT o.is_example) AS deal_clicks,
+      (SELECT count(*) FROM products WHERE active AND NOT is_example) AS real_products`);
   const reasons = await q<{ decision: Decision; n: string }>(
     `SELECT decision, count(*) AS n FROM evaluations GROUP BY decision ORDER BY count(*) DESC`);
   const freshness = await q(
@@ -37,6 +39,8 @@ export default async function AdminHome() {
         {kpi('Example alerts', m.alerts_example)}
         {kpi('Unsubscribed', m.unsubscribed)}
         {kpi('Watches deleted', m.deleted)}
+        {kpi('Deal clicks to retailers', m.deal_clicks)}
+        {kpi('Real products listed', m.real_products)}
       </div>
 
       <h2>Price-check freshness</h2>

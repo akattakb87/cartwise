@@ -62,3 +62,17 @@ footer.site { border-top: 1px solid var(--line); padding: 22px 0 40px; font-size
 .kpi b { display: block; font-size: 26px; }
 pre { white-space: pre-wrap; background: #fff; border: 1px solid var(--line); border-radius: 10px; padding: 12px; font-size: 13px; }
 @media (max-width: 600px) { h1 { font-size: 28px; } td, th { padding: 8px 6px; } }
+/* Deal finder */
+.hero { margin-bottom: 18px; }
+.filters { display: flex; gap: 10px; flex-wrap: wrap; margin-bottom: 12px; }
+.filters input[type=text] { flex: 1 1 240px; width: auto; }
+.filters select { width: auto; }
+.chips { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 8px; }
+.chip { border: 1px solid var(--line); background: #fff; border-radius: 999px; padding: 6px 12px; font-size: 14px; font-weight: 600; color: var(--ink); text-decoration: none; }
+.chip.on { background: var(--deep); color: #fff; border-color: var(--deep); }
+.chip.on .muted { color: #b9d8cc; }
+.card.deal { display: flex; flex-direction: column; gap: 12px; }
+.deal-title { color: inherit; text-decoration: none; }
+.deal-title:hover h3 { color: var(--green); }
+.card.best-deal { border: 2px solid var(--green); background: #f4fbf8; }
+tfoot td { border-top: 2px solid var(--ink); border-bottom: 0; }

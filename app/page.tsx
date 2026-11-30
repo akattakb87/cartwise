@@ -1,67 +1,71 @@
 import Link from 'next/link';
-import { q } from '@/lib/db';
-import { formatCents } from '@/lib/rules';
-import { timeAgo } from '@/lib/format';
+import { categories, categoryLabel, getDeals, type SortKey } from '@/lib/deals';
+import { readList } from '@/lib/list';
+import { CHECK_CADENCE } from '@/lib/config';
+import DealCard from '@/components/DealCard';
 
 export const dynamic = 'force-dynamic';
 
-type Row = {
-  slug: string; brand: string; model: string; configuration: string; is_example: boolean;
-  min_total: number | null; last_checked: Date | null; retailers: number;
-};
-
-export default async function Home() {
-  const products = await q<Row>(
-    `SELECT p.slug, p.brand, p.model, p.configuration, p.is_example,
-            min(l.price_cents + l.shipping_cents) FILTER (WHERE l.in_stock AND l.exact_match AND l.shipping_cents IS NOT NULL) AS min_total,
-            max(l.observed_at) AS last_checked, count(l.id)::int AS retailers
-     FROM products p
-     LEFT JOIN LATERAL (
-       SELECT DISTINCT ON (o.retailer_id) o.* FROM observations o
-       WHERE o.product_id = p.id ORDER BY o.retailer_id, o.observed_at DESC
-     ) l ON true
-     WHERE p.active
-     GROUP BY p.id ORDER BY p.is_example, p.brand, p.model`);
+export default async function Home({ searchParams }: { searchParams: Promise<{ cat?: string; q?: string; sort?: string }> }) {
+  const sp = await searchParams;
+  const cat = sp.cat && /^[a-z0-9-]{1,60}$/.test(sp.cat) ? sp.cat : undefined;
+  const search = sp.q?.trim().slice(0, 80) || undefined;
+  const sort: SortKey = sp.sort === 'price' || sp.sort === 'name' ? sp.sort : 'best';
+  const [items, cats, list] = await Promise.all([getDeals({ category: cat, search, sort }), categories(), readList()]);
+  const qs = (o: Record<string, string | undefined>) => {
+    const p = new URLSearchParams();
+    for (const [k, v] of Object.entries({ cat, q: search, sort: sort === 'best' ? undefined : sort, ...o })) if (v) p.set(k, v);
+    const s = p.toString();
+    return s ? `/?${s}` : '/';
+  };
+  const withDeal = items.filter((i) => i.deal).length;
 
   return (
     <>
-      <h1>Stop checking. Get one email when it&rsquo;s your price.</h1>
-      <p className="lead">
-        Pick the exact robot vacuum you already want, set the most you&rsquo;ll pay including shipping, and CartWise
-        emails you when a checked offer meets it. No account to set up, just a verified email.
-      </p>
-      <div className="steps">
-        <span className="on">1. Pick your exact model</span><span>2. Set your target</span>
-        <span>3. Confirm email</span><span>4. Get a relevant alert</span>
+      <div className="hero">
+        <div className="badge green" style={{ marginBottom: 10 }}>Black Friday deal finder</div>
+        <h1>Pick what you want. We find the best verified deal.</h1>
+        <p className="lead">
+          Add products to your list and see the lowest price <b>plus shipping</b> across the retailers we check, counting
+          only offers confirmed as the exact model, in stock and recently checked. Want it cheaper? One email covers your whole list.
+        </p>
       </div>
 
-      <h2>Supported products</h2>
-      {products.length === 0 && (
-        <div className="notice info">No products yet. An admin can add them at <Link href="/admin">/admin</Link>.</div>
-      )}
-      <div className="grid">
-        {products.map((p) => (
-          <Link key={p.slug} href={`/products/${p.slug}`} className="card" style={{ textDecoration: 'none', color: 'inherit' }}>
-            {p.is_example && <span className="badge amber">Example product</span>}
-            <h3 style={{ marginTop: 8 }}>{p.brand} {p.model}</h3>
-            <div className="muted small">{p.configuration}</div>
-            <div style={{ marginTop: 14 }}>
-              {p.min_total !== null ? (
-                <>
-                  <div className="muted tiny">Lowest checked total, before tax</div>
-                  <div className="price">{formatCents(p.min_total)}</div>
-                </>
-              ) : (
-                <div className="muted small">No confirmed offer yet</div>
-              )}
-              {p.last_checked && <div className="muted tiny">Checked {timeAgo(p.last_checked)} · {p.retailers} retailer{p.retailers === 1 ? '' : 's'}</div>}
-            </div>
-            <div style={{ marginTop: 14, fontWeight: 700, color: 'var(--green)' }}>Watch this product →</div>
+      <form className="filters" action="/" method="get">
+        <input type="text" name="q" defaultValue={search} placeholder="Search brand or model" aria-label="Search" />
+        {cat && <input type="hidden" name="cat" value={cat} />}
+        <select name="sort" defaultValue={sort} aria-label="Sort">
+          <option value="best">Biggest % off first</option>
+          <option value="price">Lowest price first</option>
+          <option value="name">Name A–Z</option>
+        </select>
+        <button type="submit" className="secondary">Apply</button>
+      </form>
+      <div className="chips">
+        <Link href={qs({ cat: undefined })} className={`chip ${!cat ? 'on' : ''}`}>All</Link>
+        {cats.map((c) => (
+          <Link key={c.category} href={qs({ cat: c.category })} className={`chip ${cat === c.category ? 'on' : ''}`}>
+            {categoryLabel(c.category)} <span className="muted">{c.n}</span>
           </Link>
         ))}
       </div>
-      <p className="muted small" style={{ marginTop: 24 }}>
-        Want something we don&rsquo;t track yet? The pilot covers a small set of robot vacuums from up to two retailers.
+
+      <div className="spread" style={{ margin: '8px 0 14px' }}>
+        <div className="muted small">{items.length} product{items.length === 1 ? '' : 's'} · {withDeal} with a verified deal now</div>
+        {list.length > 0 && <Link href="/list" className="btn">View my list ({list.length}) →</Link>}
+      </div>
+
+      {items.length === 0 && (
+        <div className="notice info">
+          {search || cat ? 'No products match. Try another search or category.' : <>No products yet. An admin can add them at <Link href="/admin">/admin</Link>.</>}
+        </div>
+      )}
+      <div className="grid">
+        {items.map((it) => <DealCard key={it.product.id} item={it} inList={list.includes(it.product.slug)} returnTo={qs({})} />)}
+      </div>
+      <p className="muted tiny" style={{ marginTop: 22 }}>
+        {CHECK_CADENCE} &ldquo;% off&rdquo; compares to the regular price the retailer shows on its own listing; CartWise doesn&rsquo;t
+        invent reference prices. &ldquo;Best&rdquo; means best among the retailers we check, not every store online.
       </p>
     </>
   );

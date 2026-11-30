@@ -1,8 +1,18 @@
 # CartWise
 
-You pick the exact product you already want and set the most you'll pay, including shipping. CartWise emails you once when a verified offer meets that target.
+**Black Friday deal finder.** Shoppers browse a product list, add what they plan to buy, and see the **best verified deal** for each item: the lowest price plus shipping, before tax, across the retailers CartWise checks. Only offers confirmed as the exact model, new, in stock, with known shipping and recently checked count. If they want it cheaper, one email confirmation sets alerts for the whole list.
 
-This is the buildathon MVP: robot vacuums, US/USD, a small catalog, up to two retailers, and prices checked by hand during the pilot.
+Live: https://cartwiseapp.dev · US/USD · prices checked by hand during the pilot (bulk CSV import for volume).
+
+### Deal-finder pages
+| Area | What it does |
+|---|---|
+| `/` | Deals catalog: category chips, search, sort (biggest % off, lowest price, name). Each card shows the best verified total, retailer, shipping, % below the retailer's own listed regular price, and when it was checked |
+| `/list` | The shopper's list (kept in a cookie, no account): best deal per item, savings vs the next retailer, a total, "Go to deal" links, and **Watch my list**, one email for alerts on every item (targets default to $1 below today's best) |
+| `/go/[observationId]` | Records a deal click, then redirects to the retailer |
+| `/admin/import` | Bulk CSV import of products and price checks. All-or-nothing, with errors listed by line; runs alert rules after import |
+
+**Best deal** (`bestDeal` in `lib/rules.ts`): use the newest check per retailer, keep offers that pass the same trust checks as alerts (`trustCheck`), then pick the lowest price + shipping (on ties, the most recently checked). "% off" is shown only when the listing itself shows a higher regular price; CartWise never invents reference prices or price history.
 
 ## What's in the app
 

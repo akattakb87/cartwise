@@ -37,6 +37,8 @@ export default async function Observations({ searchParams }: { searchParams: Pro
           <div><label>Price (USD, before tax)</label><div className="money"><span>$</span><input type="text" name="price" required inputMode="decimal" /></div></div>
           <div><label>Shipping</label><div className="money"><span>$</span><input type="text" name="shipping" placeholder="0" inputMode="decimal" /></div>
             <label className="check small" style={{ marginTop: 6 }}><input type="checkbox" name="shipping_unknown" /> Shipping not shown / unknown</label></div>
+          <div><label>Listed regular price (optional)</label><div className="money"><span>$</span><input type="text" name="regular_price" placeholder="strike-through price" inputMode="decimal" /></div>
+            <div className="muted tiny">Only if the listing itself shows a was/regular price.</div></div>
           <div><label>Condition</label>
             <select name="condition" defaultValue="new"><option value="new">New</option><option value="renewed">Renewed / refurbished</option><option value="used">Used / open box</option></select></div>
         </div>
@@ -56,6 +58,7 @@ export default async function Observations({ searchParams }: { searchParams: Pro
         <div className="row"><button type="submit">Save price check and evaluate</button></div>
       </form>
 
+      <p className="small">Entering many prices for Black Friday? Use <a href="/admin/import">bulk CSV import</a>.</p>
       <form action={runAll}><button className="secondary" type="submit">Re-run alert rules for all watches</button></form>
 
       <h2>Recent price checks</h2>
