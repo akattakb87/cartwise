@@ -38,7 +38,7 @@ export function mapEbayItem(it: EbayItem): SourceOffer | null {
   return {
     priceCents: price, shippingCents: shipping, regularPriceCents: orig && orig > price ? orig : null,
     inStock: true, condition: it.conditionId === '1000' ? 'new' : 'used',
-    seller: `eBay seller ${it.seller?.username ?? 'unknown'} (${pct}% positive)`,
+    seller: `eBay seller (${pct}% positive, ${score}+ ratings)`, // no usernames stored: CartWise keeps no eBay user data
     sellerApproved: pct >= minFeedbackPct() && score >= minFeedbackScore(),
     url,
   };
