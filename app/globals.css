@@ -79,3 +79,33 @@ tfoot td { border-top: 2px solid var(--ink); border-bottom: 0; }
 .event-banner { background: #fff3d6; border: 1px solid #e7c27c; color: #6b4500; border-radius: 10px; padding: 10px 14px; margin-bottom: 14px; font-size: 15px; }
 .deal-img { display: flex; justify-content: center; align-items: center; height: 140px; background: #fff; border-radius: 10px; }
 .deal-img img { max-height: 130px; max-width: 100%; object-fit: contain; }
+/* Deals site */
+header.site nav a { margin-left: 14px; }
+.feed-layout { display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: 24px; align-items: start; }
+@media (max-width: 900px) { .feed-layout { grid-template-columns: 1fr; } }
+.sidebar h3 { font-size: 15px; }
+.side-list { list-style: none; padding: 0; margin: 8px 0; font-size: 14px; }
+.side-list li { padding: 4px 0; border-bottom: 1px solid var(--line); }
+.side-list li:last-child { border-bottom: 0; }
+.deal-list { display: flex; flex-direction: column; gap: 10px; }
+.deal-row { display: grid; grid-template-columns: 96px minmax(0, 1fr) auto; gap: 14px; align-items: center; background: #fff; border: 1px solid var(--line); border-radius: 12px; padding: 12px; }
+@media (max-width: 600px) { .deal-row { grid-template-columns: 64px 1fr; } .deal-row-cta { grid-column: 1 / -1; } }
+.deal-row-img { width: 96px; height: 96px; display: flex; align-items: center; justify-content: center; background: #fafaf8; border-radius: 10px; overflow: hidden; text-decoration: none; }
+@media (max-width: 600px) { .deal-row-img { width: 64px; height: 64px; } }
+.deal-row-img img { max-width: 100%; max-height: 100%; object-fit: contain; }
+.deal-row-ph { font-size: 34px; font-weight: 800; color: #c9c5bb; }
+.deal-row-body h3 { margin: 4px 0 6px; font-size: 16.5px; line-height: 1.35; }
+.deal-row-body h3 a { color: var(--ink); text-decoration: none; }
+.deal-row-body h3 a:hover { color: var(--green); }
+.deal-price { font-weight: 800; font-size: 17px; color: var(--red); }
+.pct { font-weight: 700; color: var(--green); }
+.store-tag { font-weight: 700; color: var(--deep); text-decoration: none; }
+.code-chip { border: 1px dashed var(--green); color: var(--green); border-radius: 6px; padding: 1px 6px; font-weight: 700; }
+.coupon-row { display: flex; gap: 16px; align-items: center; flex-wrap: wrap; }
+.coupon-code { font: 700 16px ui-monospace, Menlo, monospace; border: 2px dashed var(--green); padding: 8px 12px; border-radius: 8px; background: #f4fbf8; }
+.coupon-reveal { position: relative; padding-right: 44px; }
+.coupon-peek { position: absolute; right: 0; top: 0; bottom: 0; width: 34px; display: flex; align-items: center; justify-content: center; background: #e6f5ef; color: var(--green); border-radius: 0 9px 9px 0; border-left: 2px dashed var(--green); font-family: ui-monospace, Menlo, monospace; }
+.store-grid { display: grid; gap: 10px; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); }
+.store-card { text-decoration: none; color: inherit; padding: 14px; }
+.deal-detail { display: flex; gap: 20px; flex-wrap: wrap; }
+.deal-detail-img { width: 220px; max-height: 220px; object-fit: contain; background: #fff; border-radius: 10px; }

@@ -1,76 +1,39 @@
-import Link from 'next/link';
-import { categories, categoryLabel, getDeals, type SortKey } from '@/lib/deals';
-import { readList } from '@/lib/list';
-import { CHECK_CADENCE, SALE_EVENT, SALE_EVENT_NOTE } from '@/lib/config';
-import DealCard from '@/components/DealCard';
+import { listDeals, type FeedTab } from '@/lib/feed';
+import { SALE_EVENT, SALE_EVENT_NOTE } from '@/lib/config';
+import DealFeed from '@/components/DealFeed';
 
 export const dynamic = 'force-dynamic';
+const PER_PAGE = 30;
 
-export default async function Home({ searchParams }: { searchParams: Promise<{ cat?: string; q?: string; sort?: string }> }) {
+export default async function Home({ searchParams }: { searchParams: Promise<{ tab?: string; q?: string; page?: string }> }) {
   const sp = await searchParams;
-  const cat = sp.cat && /^[a-z0-9-]{1,60}$/.test(sp.cat) ? sp.cat : undefined;
+  const tab: FeedTab = sp.tab === 'new' ? 'new' : 'hot';
   const search = sp.q?.trim().slice(0, 80) || undefined;
-  const sort: SortKey = sp.sort === 'price' || sp.sort === 'name' ? sp.sort : 'best';
-  const [items, cats, list] = await Promise.all([getDeals({ category: cat, search, sort }), categories(), readList()]);
-  const qs = (o: Record<string, string | undefined>) => {
+  const page = Math.max(1, Math.min(50, Number(sp.page) || 1));
+  const deals = await listDeals({ tab, search, limit: PER_PAGE + 1, offset: (page - 1) * PER_PAGE });
+  const href = (o: Record<string, string | number | undefined>) => {
     const p = new URLSearchParams();
-    for (const [k, v] of Object.entries({ cat, q: search, sort: sort === 'best' ? undefined : sort, ...o })) if (v) p.set(k, v);
-    const s = p.toString();
-    return s ? `/?${s}` : '/';
+    for (const [k, v] of Object.entries({ tab: tab === 'hot' ? undefined : tab, q: search, ...o })) if (v !== undefined && v !== '' && !(k === 'page' && Number(v) === 1)) p.set(k, String(v));
+    const s = p.toString(); return s ? `/?${s}` : '/';
   };
-  const withDeal = items.filter((i) => i.deal).length;
-
   return (
-    <>
-      <div className="hero">
-        {SALE_EVENT ? (
-          <div className="event-banner"><b>{SALE_EVENT} is on.</b> {SALE_EVENT_NOTE || 'Prices move fast. Add what you need and we\u2019ll show the best verified deal on each.'}</div>
-        ) : (
-          <div className="badge green" style={{ marginBottom: 10 }}>Deal finder</div>
-        )}
-        <h1>Pick what you want. We find the best verified deal.</h1>
-        <p className="lead">
-          Add products to your list and see the lowest price <b>plus shipping</b> across the retailers we check, counting
-          only offers confirmed as the exact model, in stock and recently checked. Not cheap enough yet? One email watches your whole list, any time of year.
-        </p>
-      </div>
-
-      <form className="filters" action="/" method="get">
-        <input type="text" name="q" defaultValue={search} placeholder="Search brand or model" aria-label="Search" />
-        {cat && <input type="hidden" name="cat" value={cat} />}
-        <select name="sort" defaultValue={sort} aria-label="Sort">
-          <option value="best">Biggest % off first</option>
-          <option value="price">Lowest price first</option>
-          <option value="name">Name A–Z</option>
-        </select>
-        <button type="submit" className="secondary">Apply</button>
-      </form>
-      <div className="chips">
-        <Link href={qs({ cat: undefined })} className={`chip ${!cat ? 'on' : ''}`}>All</Link>
-        {cats.map((c) => (
-          <Link key={c.category} href={qs({ cat: c.category })} className={`chip ${cat === c.category ? 'on' : ''}`}>
-            {categoryLabel(c.category)} <span className="muted">{c.n}</span>
-          </Link>
-        ))}
-      </div>
-
-      <div className="spread" style={{ margin: '8px 0 14px' }}>
-        <div className="muted small">{items.length} product{items.length === 1 ? '' : 's'} · {withDeal} with a verified deal now</div>
-        {list.length > 0 && <Link href="/list" className="btn">View my list ({list.length}) →</Link>}
-      </div>
-
-      {items.length === 0 && (
-        <div className="notice info">
-          {search || cat ? 'No products match. Try another search or category.' : <>No products yet. An admin can add them at <Link href="/admin">/admin</Link>.</>}
-        </div>
-      )}
-      <div className="grid">
-        {items.map((it) => <DealCard key={it.product.id} item={it} inList={list.includes(it.product.slug)} returnTo={qs({})} />)}
-      </div>
-      <p className="muted tiny" style={{ marginTop: 22 }}>
-        {CHECK_CADENCE} &ldquo;% off&rdquo; compares to the regular price the retailer shows on its own listing; CartWise doesn&rsquo;t
-        invent reference prices. &ldquo;Best&rdquo; means best among the retailers we check, not every store online.
-      </p>
-    </>
+    <DealFeed
+      title={search ? `Deals matching “${search}”` : 'Today’s best deals'}
+      intro={<>Hand-picked deals and price-verified drops from the stores we track, plus coupon codes and freebies. Prices can change after posting; confirm at checkout.</>}
+      before={<>
+        {SALE_EVENT && <div className="event-banner"><b>{SALE_EVENT} is on.</b> {SALE_EVENT_NOTE || 'New deals are posted throughout the day.'}</div>}
+        <form action="/" method="get" className="filters">
+          <input type="text" name="q" defaultValue={search} placeholder="Search deals, stores or categories" aria-label="Search deals" />
+          {tab !== 'hot' && <input type="hidden" name="tab" value={tab} />}
+          <button type="submit" className="secondary">Search</button>
+        </form>
+      </>}
+      tabs={[{ key: 'hot', label: '🔥 Hot', href: href({ tab: undefined, page: undefined }) }, { key: 'new', label: 'Newest', href: href({ tab: 'new', page: undefined }) },
+        { key: 'free', label: 'Free stuff', href: '/free' }]}
+      active={tab}
+      deals={deals.slice(0, PER_PAGE)}
+      pageLinks={{ prev: page > 1 ? href({ page: page - 1 }) : undefined, next: deals.length > PER_PAGE ? href({ page: page + 1 }) : undefined }}
+      empty={search ? 'No deals match that search.' : 'No deals posted yet. Editors can post deals in Admin → Deals, and verified price drops appear here automatically.'}
+    />
   );
 }

@@ -38,5 +38,36 @@ for (const [slug, model, configuration, category, offers] of products) {
       [p.id, rid, price, ship, reg, 'https://example.com/']);
   }
 }
+// Example editor deals, a freebie and coupons for the deals feed. All labeled is_example and point at example.com.
+await client.query(`UPDATE retailers SET website_url = 'https://example.com/' WHERE slug IN ('example-store','sample-mart') AND website_url IS NULL`);
+const slugify = (s) => s.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 70);
+const editorDeals = [
+  // [title, retailer, category, price, regular, shipping, code, freebie, hoursAgo, description]
+  ['Example Throw Blanket 2-pack for $14.99 at Example Store', storeA, 'home', 1499, 2999, 'Free store pickup', null, false, 3, 'Synthetic example deal: pick up in store to get this price.'],
+  ['Example Wireless Mouse for $9.99 at Sample Mart with code', storeB, 'electronics', 999, 2499, 'Free shipping', 'EXAMPLE10', false, 7, 'Synthetic example deal: price after the example code at checkout.'],
+  ['Free Example Photo Print (8x10) at Sample Mart', storeB, 'freebies', 0, 399, 'Free store pickup', 'FREEPRINT', true, 2, 'Synthetic example freebie: one per account.'],
+  ['Example Kids Puzzle Set for $6 at Example Store', storeA, 'toys', 600, 1500, '+ $4.99 shipping', null, false, 20, 'Synthetic example deal.'],
+];
+for (const [title, rid, category, price, reg, ship, code, freebie, hoursAgo, description] of editorDeals) {
+  const exists = await client.query(`SELECT 1 FROM deals WHERE title = $1 AND is_example`, [title]);
+  if (exists.rowCount) continue;
+  await client.query(
+    `INSERT INTO deals (slug, title, description, retailer_id, category, url, price_cents, regular_price_cents, shipping_note,
+       coupon_code, is_freebie, source, status, is_example, posted_at)
+     VALUES ($1,$2,$3,$4,$5,'https://example.com/',$6,$7,$8,$9,$10,'editor','published',true, now() - make_interval(hours => $11))`,
+    [`${slugify(title)}-${Math.random().toString(36).slice(2, 7)}`, title, description, rid, category, price, reg, ship, code, freebie, hoursAgo]);
+}
+const coupons = [
+  [storeA, '15% off your first order', 'EXAMPLE15', 'Synthetic example coupon. Min. order $25.'],
+  [storeA, 'Free shipping on orders $35+', null, 'Synthetic example offer: no code needed.'],
+  [storeB, '$10 off $50', 'SAMPLE10', 'Synthetic example coupon.'],
+];
+for (const [rid, title, code, description] of coupons) {
+  const exists = await client.query(`SELECT 1 FROM coupons WHERE retailer_id = $1 AND title = $2 AND is_example`, [rid, title]);
+  if (exists.rowCount) continue;
+  await client.query(
+    `INSERT INTO coupons (retailer_id, title, code, description, url, verified_at, status, is_example)
+     VALUES ($1,$2,$3,$4,'https://example.com/', now(), 'published', true)`, [rid, title, code, description]);
+}
 await client.end();
-console.log('Example data seeded (re-running adds fresh example price checks).');
+console.log('Example data seeded (re-running adds fresh example price checks). Run price checks in /admin to auto-post price-drop deals.');

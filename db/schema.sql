@@ -187,3 +187,58 @@ CREATE TABLE IF NOT EXISTS affiliate_feeds (
   last_status     text,
   created_at      timestamptz NOT NULL DEFAULT now()
 );
+
+-- ---------------------------------------------------------------------------
+-- Deals site: editor-posted and auto-posted deals, coupon codes, outbound clicks.
+-- ---------------------------------------------------------------------------
+ALTER TABLE retailers ADD COLUMN IF NOT EXISTS website_url text;
+
+CREATE TABLE IF NOT EXISTS deals (
+  id                  uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  slug                text NOT NULL UNIQUE,
+  title               text NOT NULL,
+  description         text NOT NULL DEFAULT '',
+  retailer_id         uuid NOT NULL REFERENCES retailers(id),
+  category            text NOT NULL DEFAULT 'other',
+  url                 text NOT NULL,
+  image_url           text,
+  price_cents         integer CHECK (price_cents >= 0),        -- 0 = free
+  regular_price_cents integer CHECK (regular_price_cents > 0), -- retailer's listed regular price, optional
+  shipping_note       text NOT NULL DEFAULT '',                -- e.g. "Free shipping", "Free in-store pickup"
+  coupon_code         text,
+  is_freebie          boolean NOT NULL DEFAULT false,
+  source              text NOT NULL DEFAULT 'editor' CHECK (source IN ('editor','auto')),
+  product_id          uuid REFERENCES products(id),            -- auto deals and editor deals linked to a tracked product
+  observation_id      uuid REFERENCES observations(id),        -- the verified price check behind an auto deal
+  status              text NOT NULL DEFAULT 'published' CHECK (status IN ('draft','published','expired')),
+  is_example          boolean NOT NULL DEFAULT false,
+  posted_at           timestamptz NOT NULL DEFAULT now(),
+  expires_at          timestamptz,
+  updated_at          timestamptz NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS deals_feed ON deals(status, posted_at DESC);
+CREATE INDEX IF NOT EXISTS deals_retailer ON deals(retailer_id);
+CREATE UNIQUE INDEX IF NOT EXISTS deals_one_auto_per_product ON deals(product_id) WHERE source = 'auto' AND status <> 'expired';
+
+CREATE TABLE IF NOT EXISTS coupons (
+  id            uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  retailer_id   uuid NOT NULL REFERENCES retailers(id),
+  title         text NOT NULL,                 -- "20% off sitewide"
+  code          text,                          -- null = no code needed (sale / link offer)
+  description   text NOT NULL DEFAULT '',
+  url           text NOT NULL,
+  verified_at   timestamptz,                   -- when an editor last confirmed it works
+  expires_at    timestamptz,
+  status        text NOT NULL DEFAULT 'published' CHECK (status IN ('draft','published','expired')),
+  is_example    boolean NOT NULL DEFAULT false,
+  created_at    timestamptz NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS coupons_retailer ON coupons(retailer_id, status);
+
+CREATE TABLE IF NOT EXISTS outbound_clicks (
+  id          bigserial PRIMARY KEY,
+  deal_id     uuid REFERENCES deals(id) ON DELETE CASCADE,
+  coupon_id   uuid REFERENCES coupons(id) ON DELETE CASCADE,
+  created_at  timestamptz NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS outbound_clicks_deal ON outbound_clicks(deal_id, created_at);

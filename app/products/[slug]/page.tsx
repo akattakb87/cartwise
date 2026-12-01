@@ -40,7 +40,7 @@ export default async function ProductPage({ params, searchParams }: {
 
   return (
     <div className="stack">
-      <div><Link href="/" className="small">← All products</Link></div>
+      <div><Link href="/tracker" className="small">← Price tracker</Link></div>
       {product.is_example && (
         <div className="notice example"><b>Example product.</b> This product and its prices are synthetic demo data, not a live offer.</div>
       )}

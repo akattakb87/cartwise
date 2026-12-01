@@ -193,3 +193,106 @@ export async function deleteFeed(f: FormData) {
   await q(`DELETE FROM affiliate_feeds WHERE id = $1`, [s(f, 'id')]);
   redirect('/admin/feeds');
 }
+
+// ---- Editor: deals and coupons ----
+import { dealSlug } from '@/lib/feed';
+
+/** datetime-local value + the editor's timezone offset (minutes, from the browser) → Date. */
+function localToDate(f: FormData, key: string): Date | null {
+  const v = s(f, key);
+  if (!v) return null;
+  const off = Number(s(f, 'tz_offset') || 0); // minutes behind UTC, as from Date#getTimezoneOffset()
+  const d = new Date(v + 'Z');
+  if (isNaN(d.getTime())) return null;
+  return new Date(d.getTime() + off * 60_000);
+}
+
+async function retailerFromForm(f: FormData): Promise<string | null> {
+  const id = s(f, 'retailer_id');
+  if (id && id !== 'new') return id;
+  const name = s(f, 'new_retailer');
+  if (!name) return null;
+  const [r] = await q<{ id: string }>(
+    `INSERT INTO retailers (slug, name, data_basis, website_url) VALUES ($1,$2,'Editor-posted deals',$3)
+     ON CONFLICT (slug) DO UPDATE SET website_url = coalesce(retailers.website_url, EXCLUDED.website_url) RETURNING id`,
+    [slugify(name), name, s(f, 'new_retailer_url') || null]);
+  return r.id;
+}
+
+export async function saveDeal(f: FormData) {
+  await requireAdmin();
+  const id = s(f, 'id');
+  const title = s(f, 'title'), url = s(f, 'url');
+  const back = (e: string) => redirect(`/admin/deals${id ? `?edit=${id}&` : '?'}error=${e}`);
+  if (!title || !/^https?:\/\//.test(url)) back('fields');
+  const retailerId = await retailerFromForm(f);
+  if (!retailerId) back('store');
+  const freebie = b(f, 'is_freebie');
+  const priceRaw = s(f, 'price');
+  const price = freebie ? 0 : priceRaw ? parseDollars(priceRaw) : null;
+  if (priceRaw && price === null && !freebie) back('price');
+  const regular = s(f, 'regular_price') ? parseDollars(s(f, 'regular_price')) : null;
+  if (s(f, 'regular_price') && !regular) back('price');
+  const image = s(f, 'image_url');
+  if (image && !/^https:\/\//.test(image)) back('image');
+  let productId: string | null = null;
+  if (s(f, 'product_slug')) {
+    const [p] = await q<{ id: string }>(`SELECT id FROM products WHERE slug = $1`, [s(f, 'product_slug')]);
+    if (!p) back('product');
+    productId = p.id;
+  }
+  const status = s(f, 'status') === 'draft' ? 'draft' : 'published';
+  const vals = [title.slice(0, 200), s(f, 'description').slice(0, 4000), retailerId, slugify(s(f, 'category') || 'other') || 'other', url,
+    image || null, price, regular, s(f, 'shipping_note').slice(0, 80), s(f, 'coupon_code').slice(0, 60) || null, freebie,
+    productId, status, localToDate(f, 'expires_at')];
+  if (id) {
+    await q(`UPDATE deals SET title=$2, description=$3, retailer_id=$4, category=$5, url=$6, image_url=$7, price_cents=$8,
+               regular_price_cents=$9, shipping_note=$10, coupon_code=$11, is_freebie=$12, product_id=$13, status=$14, expires_at=$15,
+               updated_at=now() WHERE id=$1 AND source='editor'`, [id, ...vals]);
+  } else {
+    await q(`INSERT INTO deals (slug, title, description, retailer_id, category, url, image_url, price_cents, regular_price_cents,
+               shipping_note, coupon_code, is_freebie, product_id, status, expires_at, source)
+             VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,'editor')`, [dealSlug(title), ...vals]);
+  }
+  redirect(`/admin/deals?saved=${status}`);
+}
+
+export async function setDealStatus(f: FormData) {
+  await requireAdmin();
+  const st = s(f, 'status');
+  if (!['draft', 'published', 'expired'].includes(st)) return;
+  await q(`UPDATE deals SET status = $2, updated_at = now(), posted_at = CASE WHEN $2 = 'published' AND status = 'draft' THEN now() ELSE posted_at END WHERE id = $1`, [s(f, 'id'), st]);
+  revalidatePath('/admin/deals');
+}
+
+export async function deleteDeal(f: FormData) {
+  await requireAdmin();
+  await q(`DELETE FROM deals WHERE id = $1 AND source = 'editor'`, [s(f, 'id')]);
+  redirect('/admin/deals');
+}
+
+export async function saveCoupon(f: FormData) {
+  await requireAdmin();
+  const id = s(f, 'id'), title = s(f, 'title'), url = s(f, 'url');
+  if (!title || !/^https?:\/\//.test(url)) redirect(`/admin/coupons?error=fields`);
+  const retailerId = await retailerFromForm(f);
+  if (!retailerId) redirect('/admin/coupons?error=store');
+  const vals = [retailerId, title.slice(0, 160), s(f, 'code').replace(/\s+/g, '').slice(0, 60) || null, s(f, 'description').slice(0, 600), url,
+    b(f, 'verified_now') ? new Date() : null, localToDate(f, 'expires_at'), s(f, 'status') === 'draft' ? 'draft' : 'published'];
+  if (id) {
+    await q(`UPDATE coupons SET retailer_id=$2, title=$3, code=$4, description=$5, url=$6, verified_at=coalesce($7, verified_at), expires_at=$8, status=$9 WHERE id=$1`, [id, ...vals]);
+  } else {
+    await q(`INSERT INTO coupons (retailer_id, title, code, description, url, verified_at, expires_at, status) VALUES ($1,$2,$3,$4,$5,$6,$7,$8)`, vals);
+  }
+  redirect('/admin/coupons?saved=1');
+}
+
+export async function couponAction(f: FormData) {
+  await requireAdmin();
+  const id = s(f, 'id'), act = s(f, 'act');
+  if (act === 'verify') await q(`UPDATE coupons SET verified_at = now() WHERE id = $1`, [id]);
+  else if (act === 'expire') await q(`UPDATE coupons SET status = 'expired' WHERE id = $1`, [id]);
+  else if (act === 'publish') await q(`UPDATE coupons SET status = 'published' WHERE id = $1`, [id]);
+  else if (act === 'delete') await q(`DELETE FROM coupons WHERE id = $1`, [id]);
+  revalidatePath('/admin/coupons');
+}

@@ -16,7 +16,11 @@ export default async function AdminHome() {
       (SELECT count(*) FROM users WHERE unsubscribed_at IS NOT NULL) AS unsubscribed,
       (SELECT count(*) FROM watches WHERE deleted_at IS NOT NULL) AS deleted,
       (SELECT count(*) FROM deal_clicks dc JOIN observations o ON o.id = dc.observation_id WHERE NOT o.is_example) AS deal_clicks,
-      (SELECT count(*) FROM products WHERE active AND NOT is_example) AS real_products`);
+      (SELECT count(*) FROM products WHERE active AND NOT is_example) AS real_products,
+      (SELECT count(*) FROM deals WHERE status = 'published' AND (expires_at IS NULL OR expires_at > now())) AS live_deals,
+      (SELECT count(*) FROM deals WHERE source = 'auto' AND status = 'published') AS auto_deals,
+      (SELECT count(*) FROM coupons WHERE status = 'published' AND (expires_at IS NULL OR expires_at > now())) AS live_coupons,
+      (SELECT count(*) FROM outbound_clicks WHERE created_at > now() - interval '7 days') AS clicks_7d`);
   const reasons = await q<{ decision: Decision; n: string }>(
     `SELECT decision, count(*) AS n FROM evaluations GROUP BY decision ORDER BY count(*) DESC`);
   const freshness = await q(
@@ -30,6 +34,10 @@ export default async function AdminHome() {
       <h1>Pilot metrics</h1>
       {!emailIsLive() && <div className="notice example">Email is in development mode: messages are logged under Alerts &amp; emails, not sent. Set RESEND_API_KEY and EMAIL_FROM to send real email.</div>}
       <div className="kpis">
+        {kpi('Live deals', m.live_deals)}
+        {kpi('Auto-posted deals', m.auto_deals)}
+        {kpi('Live coupons', m.live_coupons)}
+        {kpi('Deal/coupon clicks (7 days)', m.clicks_7d)}
         {kpi('Verified users', m.verified_users)}
         {kpi('Watches created', m.watches_created)}
         {kpi('Watches confirmed', m.watches_verified)}

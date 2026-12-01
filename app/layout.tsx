@@ -4,8 +4,8 @@ import { readList } from '@/lib/list';
 import './globals.css';
 
 export const metadata: Metadata = {
-  title: 'CartWise: the best verified deal on everything on your shopping list',
-  description: 'Pick the exact product you already want, set your target including shipping, and get an alert when a verified offer meets it.',
+  title: 'CartWise: today\u2019s best deals, coupon codes and verified prices',
+  description: 'Hand-picked and price-verified deals, coupon codes by store, freebies, and price-drop alerts on the exact products you want.',
 };
 
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
@@ -18,9 +18,12 @@ export default async function RootLayout({ children }: { children: React.ReactNo
             <Link href="/" className="brand">CartWise</Link>
             <nav>
               <Link href="/">Deals</Link>
+              <Link href="/coupons">Coupons</Link>
+              <Link href="/stores">Stores</Link>
+              <Link href="/free">Free stuff</Link>
+              <Link href="/tracker">Price tracker</Link>
               <Link href="/list">My list{listCount ? ` (${listCount})` : ''}</Link>
               <Link href="/watches">Alerts</Link>
-              <Link href="/how-it-works">How it works</Link>
             </nav>
           </div>
         </header>

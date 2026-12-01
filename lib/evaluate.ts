@@ -52,6 +52,11 @@ export async function runEvaluation(opts: { productId?: string; watchId?: string
      FROM watches w JOIN users u ON u.id = w.user_id JOIN products p ON p.id = w.product_id
      WHERE ${where}`, params);
   const summary: RunSummary = { watchesChecked: watches.length, alertsSent: 0, alertsFailed: 0 };
+  // Keep auto-posted deals in step with the newest verified prices.
+  if (!opts.watchId) {
+    const { refreshAutoDeals } = await import('./autodeals');
+    await refreshAutoDeals(opts.productId ? [opts.productId] : undefined);
+  }
   if (!watches.length) return summary;
 
   const obsRows = await latestObservations([...new Set(watches.map((w) => w.product_id))]);

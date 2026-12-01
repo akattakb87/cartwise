@@ -11,7 +11,7 @@ export async function createWatch(form: FormData) {
   const back = (err: string) => redirect(`/products/${encodeURIComponent(slug)}?error=${err}#watch`);
 
   const product = await one(`SELECT * FROM products WHERE id = $1 AND active`, [productId]);
-  if (!product) redirect('/');
+  if (!product) redirect('/tracker');
   const target = parseDollars(String(form.get('target') ?? ''));
   if (!target || target < 100 || target > 10_000_00) back('target');
   if (form.get('confirm') !== 'on') back('confirm');

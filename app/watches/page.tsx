@@ -47,7 +47,7 @@ export default async function Watches({ searchParams }: { searchParams: Promise<
       )}
 
       {watches.length === 0 && (
-        <div className="card">You aren&rsquo;t watching anything yet. <Link href="/">Pick a product</Link>.</div>
+        <div className="card">You aren&rsquo;t watching anything yet. <Link href="/tracker">Pick a product</Link>.</div>
       )}
 
       {watches.map((w) => {

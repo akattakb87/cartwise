@@ -30,7 +30,7 @@ export default async function MyList({ searchParams }: { searchParams: Promise<{
       <div className="card" style={{ maxWidth: 620 }}>
         <h1>Your shopping list is empty</h1>
         <p className="muted">Browse the products and tap <b>+ Add to list</b> on anything you plan to buy. We&rsquo;ll show the best verified deal for each one here.</p>
-        <Link href="/" className="btn">Browse deals</Link>
+        <Link href="/tracker" className="btn">Browse products</Link>
       </div>
     );
   }
@@ -43,7 +43,7 @@ export default async function MyList({ searchParams }: { searchParams: Promise<{
           <div className="muted small">{items.length} product{items.length === 1 ? '' : 's'} · best verified deal for each, price + shipping before tax</div>
         </div>
         <div className="row">
-          <Link href="/" className="btn secondary">+ Add more</Link>
+          <Link href="/tracker" className="btn secondary">+ Add more</Link>
           <form action={clearList}><button type="submit" className="danger">Clear list</button></form>
         </div>
       </div>
