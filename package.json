@@ -9,7 +9,7 @@
     "db:migrate": "node --env-file-if-exists=.env.local scripts/migrate.mjs",
     "db:seed": "node --env-file-if-exists=.env.local scripts/seed.mjs",
     "test": "node --test --experimental-strip-types --no-warnings tests/rules.test.ts tests/csv.test.ts tests/bestbuy.test.ts tests/gtin.test.ts tests/sources.test.ts",
-    "vercel-build": "node scripts/migrate.mjs && next build"
+    "vercel-build": "node scripts/migrate.mjs && node scripts/seed-if-empty.mjs && next build"
   },
   "dependencies": {
     "next": "^15.5.29",
