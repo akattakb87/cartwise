@@ -10,7 +10,7 @@ export default async function FeedSidebar() {
       <div className="card">
         <h3>Never miss a price drop</h3>
         <p className="small muted" style={{ margin: '6px 0 10px' }}>Pick the exact products you want and get one email when a verified price hits your target.</p>
-        <Link href="/tracker" className="btn">Open the price tracker</Link>
+        <Link href="/" className="btn">Open the price tracker</Link>
       </div>
       {cats.length > 0 && (
         <div className="card">

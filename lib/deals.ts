@@ -28,8 +28,9 @@ export const categoryLabel = (c: string) =>
 export type SortKey = 'best' | 'price' | 'name';
 
 /** Products with their best trusted deal right now. */
-export async function getDeals(opts: { ids?: string[]; slugs?: string[]; category?: string; search?: string; sort?: SortKey } = {}): Promise<ProductDeal[]> {
+export async function getDeals(opts: { ids?: string[]; slugs?: string[]; category?: string; search?: string; sort?: SortKey; excludeExamples?: boolean } = {}): Promise<ProductDeal[]> {
   const where = ['p.active'];
+  if (opts.excludeExamples) where.push('NOT p.is_example');
   const params: unknown[] = [];
   if (opts.ids) { params.push(opts.ids); where.push(`p.id = ANY($${params.length})`); }
   if (opts.slugs) { params.push(opts.slugs); where.push(`p.slug = ANY($${params.length})`); }
@@ -69,6 +70,13 @@ export async function getDeals(opts: { ids?: string[]; slugs?: string[]; categor
   return out;
 }
 
-export async function categories(): Promise<{ category: string; n: number }[]> {
-  return q(`SELECT category, count(*)::int AS n FROM products WHERE active GROUP BY category ORDER BY category`);
+export async function categories(opts: { excludeExamples?: boolean } = {}): Promise<{ category: string; n: number }[]> {
+  return q(`SELECT category, count(*)::int AS n FROM products WHERE active ${opts.excludeExamples ? 'AND NOT is_example' : ''}
+            GROUP BY category ORDER BY category`);
+}
+
+/** True once at least one active, non-example product exists. */
+export async function hasRealProducts(): Promise<boolean> {
+  const [r] = await q<{ ok: boolean }>(`SELECT EXISTS (SELECT 1 FROM products WHERE active AND NOT is_example) AS ok`);
+  return Boolean(r?.ok);
 }
