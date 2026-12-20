@@ -25,7 +25,7 @@ export default async function DealPage({ params }: { params: Promise<{ slug: str
   return (
     <div className="feed-layout">
       <div className="feed-main stack">
-        <div className="small"><Link href="/">Deals</Link> › <Link href={`/c/${d.category}`}>{categoryLabel(d.category)}</Link> › <Link href={`/stores/${d.retailer_slug}`}>{d.retailer_name}</Link></div>
+        <div className="small"><Link href="/deals">Deals</Link> › <Link href={`/c/${d.category}`}>{categoryLabel(d.category)}</Link> › <Link href={`/stores/${d.retailer_slug}`}>{d.retailer_name}</Link></div>
         {expired && <div className="notice err"><b>This deal has expired.</b> The price or offer may no longer be available.</div>}
         {d.is_example && <div className="notice example"><b>Example deal.</b> Synthetic demo data, not a real offer.</div>}
         <div className="card deal-detail">
